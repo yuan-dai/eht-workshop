@@ -1,5 +1,5 @@
 'use strict';
-importScripts('engine.js?v=2');
+importScripts('engine.js?v=3');
 function compact(r){return {verdict:r.verdict,explanation:r.explanation,best:r.best?{h:r.best.h,score:r.best.score,confirmed:r.best.confirmed}:null,positives:r.positives.slice(0,6).map(x=>({h:x.h,score:x.score,confirmed:x.confirmed}))}}
 function inventory(ids){let ctx=contexts(), inv=validItems(), index=new Map(data.items.map(i=>[i.id,i])),groups=new Map();for(let i of inv){let k=i.slot+'|'+(i.cls||'');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}let rows=[];for(let id of ids){let i=index.get(id);if(!i)continue;rows.push({id,r:compact(evaluate(i,ctx,groups.get(i.slot+'|'+(i.cls||''))||[]))})}postMessage({type:'inventory',rows})}
 // Rectangular maximum weight assignment (Hungarian algorithm). One column per item

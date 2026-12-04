@@ -1,6 +1,6 @@
 'use strict';
 let data;
-const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='2.0';
+const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='3.0';
 // Same database schema/key as v1. Migrate both stored state and imported backups.
 function migrateState(state){
  const d=state.data; const before=d.items.length;
