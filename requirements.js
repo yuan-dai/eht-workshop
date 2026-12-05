@@ -41,7 +41,7 @@ function objectiveModel(h,p,m){
   if(r.mode==='Ignore'||race&&k!==p?.race){if(race&&v>0)waste+=v/Math.max(1,n(opt.ref));if(v<0)weighted+=v*n(data.settings.negative)/Math.max(1,n(opt.ref));continue;}
   const speed=k==='ASPD'&&m.target>0, known=!speed||m.interval!==null, met=speed?known&&m.interval<=m.target+EPS:g>0&&q>=g-EPS;
   const fraction=speed?(known?Math.min(1,m.target/m.interval):g>0?clamp(q/g):0):g>0?clamp(q/g):0;
-  if(rank&&(speed||g>0))reqAdd(k,rank,met,fraction,speed?'Attack interval':k,!known);
+  if(rank&&(speed||g>0))reqAdd(k,rank,met,fraction,speed?(m.berserker?'Before Fury':'Attack interval'):k,!known);
   if(r.mode==='High priority'&&g>0)high+=r.weight*fraction;
   if(g>0){const surplus=(r.mode==='Maximize'&&!cap&&k!=='ASPD')?Math.max(0,n(opt.surplus)):0;weighted+=r.weight/Math.max(.001,n(opt.ref))*(Math.min(q,g)+Math.max(0,q-g)*surplus);}else if(r.mode==='Maximize'&&k!=='ASPD'||q<0)weighted+=q*r.weight/Math.max(.001,n(opt.ref));
  }

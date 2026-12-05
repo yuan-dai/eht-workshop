@@ -1,7 +1,7 @@
 'use strict';
 const SCOPE=self.registration.scope;
 const PREFIX='eht-workshop:'+SCOPE+':';
-const CACHE=PREFIX+'release-4.0';
+const CACHE=PREFIX+'release-4.1';
 const ASSETS=['./','index.html','app.js','ui.css','engine.js','requirements.js','requirement-ui.js','seed.js','worker.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const url=p=>new URL(p,SCOPE).href;
 self.addEventListener('install',ev=>ev.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS.map(p=>new Request(url(p),{cache:'reload'})));await self.skipWaiting();})()));
