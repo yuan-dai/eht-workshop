@@ -1,6 +1,6 @@
 'use strict';
 let data;
-const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='4.1';
+const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='4.3';
 // Legacy app-generated IDs encode Date.now() in base 36. Do not invent a date
 // for older/manual IDs that do not contain a plausible Unix millisecond stamp.
 function savedTime(i){
@@ -71,7 +71,7 @@ function idealFor(item,c){let {h,m}=c;if(item.slot==='Weapon'&&item.cls!==h.cls)
 function evaluate(item,ctx=contexts(),inventory=validItems()){let all=ctx.map(c=>compare(item,c)), positives=all.filter(r=>r.allowed&&positive(r.objectiveDelta)).sort((a,b)=>vcmp(b.objectiveDelta,a.objectiveDelta)), confirmed=positives.filter(r=>r.confirmed), best=positives[0], fit=ctx.filter(c=>idealFor(item,c)), eligible=ctx.filter(c=>item.slot!=='Weapon'||c.h.cls===item.cls), dom=(!item.owner&&!positives.length&&eligible.length&&eligible.every(c=>c.m.complete&&c.m.speedKnown)&&active().every(h=>configured(h))&&!item.effects.length&&!item.unique&&!item.virtue&&!data.settings.includeDemo)?inventory.filter(i=>!i.demo&&!i.locked&&dominates(i,item)):[];let verdict,explanation;
  if(item.owner){verdict='Equipped';explanation='Currently assigned to '+name(actualOwner(item.owner))+'.'}else if(best?.confirmed){verdict='Keep — upgrade';explanation='Improves the recorded build or fills an empty slot within the model.'}else if(positives.length){verdict='Keep — promising';explanation='Could improve a hunter, but weapon speed or comparable item quality needs verification.'}else if(eligible.length&&active().every(h=>configured(h))&&eligible.every(c=>c.m.complete&&c.m.speedKnown)&&dom.length>=eligible.length&&!item.effects.length&&!item.unique&&!item.virtue&&!data.settings.includeDemo){verdict='Dismantle candidate';explanation=dom.length+' comparable items are at least as strong on every recorded roll; no immediate modeled improvement. Check unique properties and future builds before dismantling.'}else if(fit.length){verdict='Keep — reserve';explanation='Useful for a target build; no immediate single-slot improvement. Could work in a coordinated set swap.'}else{verdict='Review';explanation='No modeled improvement. Do not dismantle automatically: profiles, slot pools, special effects or gear may be incomplete.'}
  return {all,positives,confirmed,best,fit,verdict,explanation,dom:dom.length}}
-function legalLoadout(before,after){
+function legalLoadout(before,after,allowSpeedLoss=false){
  if(!after.complete||after.duplicates.length)return false;
  // Never introduce a prohibited proc; existing bad items may remain until replaced.
  if(after.ef.avoid&&after.items.some(i=>!before.items.some(j=>j.id===i.id)&&(i.effects||[]).some(r=>['Stun','Taunt'].includes(r.type)&&n(r.roll)>0)))return false;
@@ -82,7 +82,13 @@ function legalLoadout(before,after){
   const slot=after.ef.slot;
   if(slot&&slot!=='Any'&&after.items.some(i=>i.slot===slot&&!before.items.some(j=>j.id===i.id)))return false;
  }
- if(data.settings.protect&&before.target&&before.interval!==null&&before.interval<=before.target+EPS&&(after.interval===null||after.interval>before.target+EPS))return false;
+ if(!allowSpeedLoss&&speedProtectionLoss(before,after))return false;
  return true;
 }
 function optItemsValid(i,h){return !i.locked&&(i.slot!=='Weapon'||i.cls===h.cls)}
+
+function speedProtectionLoss(before,after){return !!(data.settings.protect&&before.target&&before.interval!==null&&before.interval<=before.target+EPS&&(after.interval===null||after.interval>before.target+EPS))}
+function canReleaseSpeed(before,topTier){return allocationStage()!=='balanced'&&data.settings.releaseLowerSpeed===true&&before.teamPriority<topTier}
+// Required effects, aggro, weapon compatibility and locks are never relaxed. A speed
+// breakpoint may be surrendered only if an explicitly enabled transfer improves a higher tier.
+function legalTeamPlan(rows,topTier){const delta=rows.reduce((a,r)=>vadd(a,modelDelta(r.after,r.before)),ZERO()), gainTier=objectiveTier(delta);return rows.every(r=>legalLoadout(r.before,r.after,canReleaseSpeed(r.before,topTier)&&positive(delta)&&gainTier>r.before.teamPriority));}

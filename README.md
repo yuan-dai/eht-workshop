@@ -1,15 +1,39 @@
-# EHT Workshop v4.1 — ranked requirements and individual build overrides
+# EHT Workshop v4.3 — progression-aware team optimization
 
 ## Update an existing installation
 1. Open your current EHT Workshop app and **Export backup**. Keep that JSON privately in Files/iCloud.
 2. Extract this ZIP. Upload **all 14 files** to the root of your existing `eht-workshop` GitHub repository, replacing existing files (including requirement scripts, if upgrading from v3.1). Commit to `main`. Do not upload your private backup, the ZIP, or the enclosing directory.
-3. Once Pages deploys, close/reopen the existing Home Screen app online. Verify **v4.1** and **Offline ready**. If the old version appears, close/reopen again online after deployment; the service worker updates its cache. Do not uninstall, clear website data, change the domain or create a new repository.
+3. Once Pages deploys, close/reopen the existing Home Screen app online. Verify **v4.3** and **Offline ready**. If the old version appears, close/reopen again online after deployment; the service worker updates its cache. Do not uninstall, clear website data, change the domain or create a new repository.
 4. Existing database key and backup schema are unchanged. The migration preserves real gear, timestamps, owners, locks, hunter information, current templates, old goal values and existing settings. It adds default requirements and extra templates. The v4.1 migration also sets legacy zero secret bonuses to 10% and legacy zero guild bonus to 5%, once. Nonzero custom bonuses, rune inputs, weapon overrides, innate grades and characteristics are preserved. After migration, any edited zero persists. New hunter secret bonus is configurable in Settings. Berserkers show the pre-Fury and active-Fury interval; 1.00 before max Fury corresponds to 0.25 during Fury at Quicken 0. If data is missing, import your private backup in the app. Backups made in v4 also retain all new overrides.
+
+## Priority numbering in v4.3
+
+**Priority 1 is highest; priority 5 is lowest.** All screens and dropdown labels use this convention. Saved overrides retain exactly the same relative importance: for example, old 5 displays as 1. Internal strength values in backups are intentionally unchanged, so no data migration or re-entry is needed. The optimization algorithm and all stat requirements are unchanged.
+
+## Progression focus
+
+On Optimize, select **Boost → B30**, **Prepare for Chaos**, **Chaos farming**, or **Balanced**. New and older data defaults to Boost → B30 unless a stage has already been chosen. Change the stage when your Inquisitors can comfortably farm B30. The stages are derived from Sasvatara's guide (https://www.scribd.com/document/937354907/Eht-Comprehensive-Guide-by-Sasvatara-1, weeks 3–6 and 6–9) and are planner priorities, not official numerical game thresholds.
+
+| Build | Boost | Chaos prep | Chaos |
+|---|---:|---:|---:|
+| Inquisitor farmer | 1 | 3 | 5 |
+| Chaos Dark Lord | 3 | 1 | 1 |
+| Chaos Conjuror | 4 | 2 | 2 |
+| Boss/dungeon specialist | 4 | 4 | 4 |
+| Arena and other hunters | 5 | 5 | 5 |
+
+Higher priority (smaller rank number) wins contested useful gear regardless of lower-priority gains. The optimizer retains ranked requirements, estimated output, role-specific priorities, and coordinated swaps within each tier. Balanced uses the previous weighted objective. This is still a heuristic multi-slot search; it does not guarantee the global optimum or promise eight slots when your inventory lacks gear types. It reports available slot types and before/after counts by tier. The crafting list and item evaluator use the same objective; long-term filters remain available for lower tiers.
+
+Change any hunter's priority in Optimize → Adjust individual hunter priorities or Hunters → Gear allocation priority. Overrides are specific to the currently selected stage; Automatic inherits the template/default for that stage. Settings → Build profiles lets you override template priorities for the current stage. Existing explicitly set legacy hunter priorities remain as overrides until Automatic is selected for that stage. Previously recorded gear, locks, targets, templates, and bonuses are not reset.
+
+Achieved speed targets remain protected by default; if you want to transfer gear away from a lower tier, enable the explicit option to release lower-tier achieved ASPD only when a higher tier improves. Required effects and locks remain protected. All changes are proposals; review and apply them in the app. The optional transfer still cannot introduce prohibited effects or wrong weapon classes.
+
+Tested all four stages on a 79-item private fixture, a scarce six-item fixture, cross-stage contested gear, individual overrides, locks, optional speed release, exact priority matching, the Advanced search, and the mobile-sized Chromium UI with simulated persistence. Public release has no private roster. Safari/iPhone service-worker and real device persistence are not verified here.
 
 ## Hunter targets and template inheritance
 - Hunters → select hunter → **Targets & priorities**. The template supplies initial goals and modes. Edit any goal, requirement rank or weight on this hunter only. Switch templates as needed; existing individual overrides stay until you choose Reset to template. Reset does not erase equipment, innate grades or the optional combat calibration inputs.
 - Settings → Build profiles edits defaults for all hunters inheriting the relevant fields.
-- Required 1 through 4 are ordered, with 1 the highest. A higher-ranked requirement completion cannot be outweighed by lower-ranked soft damage points in a slot-matching pass. Hunter importance (1–5 in UI) weights completions and other objective components across the team within each rank. It is not a guarantee that one particular hunter is completed first.
+- Required 1 through 4 are ordered, with 1 the highest. A higher-ranked requirement completion cannot be outweighed by lower-ranked soft damage points in a slot-matching pass. Gear allocation priority (1 highest, 5 lowest in UI) orders the team objectives in progression modes; Balanced mode uses relative weights instead. Within a priority tier, the solver can distribute equipment among equally ranked hunters.
 - Default Chaos Dark Lord: Dodge in weapon (P1), DD 100% (P2), EVA 40% (P3), effective interval 0.25 (P4), DEF 160% high priority, HP maximize, lifesteal high (editable 10% proxy, not a verified required rune percentage). Defaults reflect the guide plus planner decisions about ordering.
 - Default DPS: interval 0.25 (P1), gear/rune CRIT 50% (P2); Inquisitor farmer EVA 40% (P3). Remaining damage stats maximize. DPS uses Combat output shortage policy; Strict progress also rewards normalized partial requirement attainment within each rank. Tanks use Strict progress. Berserker interval uses the entered active Fury multiplier and actual calculated gear need. Adjust Fury, rune and other bonus inputs for the actual character.
 - Existing profiles retain their goals (including the older Arcane Archer custom profile). Select the new **Arcane Archer • boss killer** (Boss 230%, CD 180%, ATK 40%, EVA 24%; provisional numeric goals), **Arcane Archer • world boss**, or **Deadeye • boss killer**. Phoenix/Mystic Arrow is recommended for field boss aggro management; Sniping can disrupt field bosses. The app warns about certain aggro-resetting hunter skills; it does not fully simulate skill aggro.
