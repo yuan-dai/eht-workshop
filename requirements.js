@@ -1,8 +1,16 @@
 'use strict';
 // Preset priorities are adjustable planner decisions. The saved v1 schema remains compatible.
 const RACES=['Demon','Primate','Undead','Animal','Boss'];
+const BONUS_STATS=['CRIT','EVA','CD','ATK','DEF','HP',...RACES,'ASPD'];
+const BONUS_DEFAULTS={secret:{CRIT:10,EVA:10,HP:15,ATK:15,DEF:15},guild:{CRIT:5,HP:15,ATK:15,DEF:15},index:{}};
+function initBonuses(d){const b=d.settings.permanentBonuses;d.settings.permanentBonuses=Object.fromEntries(Object.entries(BONUS_DEFAULTS).map(([pool,defaults])=>[pool,Object.fromEntries(BONUS_STATS.filter(k=>k!=='ASPD'||pool==='index').map(k=>[k,Number.isFinite(b?.[pool]?.[k])?b[pool][k]:Number(defaults[k]||0)]))]));}
+function sharedBonus(k){const b=data.settings.permanentBonuses||{};return n(b.secret?.[k])+n(b.guild?.[k])+n(b.index?.[k]);}
+function permanentBonus(h,k){if(k==='CRIT'||k==='EVA'){if(Number.isFinite(h.calibration?.[k]))return sharedBonus(k)+h.calibration[k];if(k==='CRIT'&&Number.isFinite(h.baseCrit))return h.baseCrit;}return sharedBonus(k);}
+function gearPool(k,v){const cap=n(option(k).cap);return cap>0?Math.min(cap,v):v;}
+function finalStat(h,k,pool){return permanentBonus(h,k)+gearPool(k,n(pool[k]));}
+function calibrationResult(h,k,observed,mode,items){if(!['CRIT','EVA'].includes(k)||observed===null||observed===''||!Number.isFinite(Number(observed))||Number(observed)<0||Number(observed)>100)return {error:'Enter a displayed percentage from 0 to 100.'};const raw=(mode==='bare'?0:n(h.extra?.[k]))+(mode==='equipped'?items.reduce((s,i)=>s+n(aggregate(i)[k]),0):0),effective=gearPool(k,raw),global=sharedBonus(k),residual=Number(observed)-effective-global;if(residual<-EPS)return {error:k+': observed value is below recorded bonuses. Check Index, runes, gear and snapshot mode.'};return {value:Math.max(0,residual),effective,global,observed:Number(observed),mode};}
 const RULE_MODES=['Required 1','Required 2','Required 3','Required 4','High priority','Maximize','Ignore'];
-const BASE_OBJECTIVE_LABELS=['Priority 1 met','Priority 1 tank/strict progress','Priority 2 met','Priority 2 tank/strict progress','Priority 3 met','Priority 3 tank/strict progress','Priority 4 met','Priority 4 tank/strict progress','High-priority progress','Estimated combat output','Weighted stat value','Avoid wasted racial rolls'];
+const BASE_OBJECTIVE_LABELS=['Core rank 1 progress','Rank 1 completion / progress','Core rank 2 progress','Rank 2 completion / progress','Core rank 3 progress','Rank 3 completion / progress','Core rank 4 progress','Rank 4 completion / progress','Shared supporting-stat progress','Estimated combat output','Weighted stat value','Avoid wasted capped and racial rolls'];
 const STAGES=[{value:'boost',label:'Boost → B30 · Inquisitor carries',hint:'Finish the Inquisitor farming carries before investing shared gear in the Chaos team.'},{value:'prepare',label:'Prepare for Chaos · tank first',hint:'Build the main Chaos Dark Lord first, then Conjurors; retain Boost farmers as a third priority.'},{value:'chaos',label:'Chaos farming · tank + Conjurors',hint:'Prioritize the Chaos tank, then specialized Conjurors. Boost farmers, boss and arena units use lower-priority gear.'},{value:'balanced',label:'Balanced · all hunters',hint:'Use template and hunter weights without strict allocation tiers (legacy distribution).'}];
 const TIER_COUNT=5, BAND=BASE_OBJECTIVE_LABELS.length, OD=TIER_COUNT*BAND, ZERO=()=>Array(OD).fill(0), quant=x=>Math.round(Math.max(-1e8,Math.min(1e8,Number.isFinite(x)?x:0))*10000);
 const vdiff=(a,b)=>a.map((x,j)=>x-b[j]), vadd=(a,b)=>a.map((x,j)=>x+b[j]);
@@ -26,17 +34,32 @@ function priorityBand(priority){return allocationStage()==='balanced'?0:(TIER_CO
 function objectiveReason(delta){let j=delta?.findIndex(x=>x!==0)??-1;return j<0?'No modeled change':(allocationStage()==='balanced'?'':'Priority '+(Math.floor(j/BAND)+1)+' · ')+BASE_OBJECTIVE_LABELS[j%BAND]+(delta[j]>0?' improves':' declines')}
 function objectiveTier(delta){const j=delta?.findIndex(x=>x!==0)??-1;return j<0||allocationStage()==='balanced'?0:TIER_COUNT-Math.floor(j/BAND)}
 
+// Guide-derived role groups; targets are editable planning goals, not game caps.
+// Sasvatara: Chaos tank needs Dodge, DD, EVA, speed and lifesteal; Chaos conjurors
+// need damage, not survival. Excision: balanced defensive/damage goals for other roles.
+function balancedTemplate(p){
+ const id=String(p.id||'').toLowerCase(), g=p.goals||{}, tank=p.role==='Tank', chaosTank=/dark lord.*chaos|oppositer.*chaos/.test(id), chaosDps=/conjuror.*chaos|manalord.*chaos/.test(id), barb=/barbarian|battle commander/.test(id), active=(k)=>n(g[k])>0&&p.rules?.[k]?.mode!=='Ignore';
+ if(!(n(p.interval)>0||Object.values(g).some(v=>n(v)>0)))return p;
+ p.shortage='Balanced progress';
+ const set=(k,mode)=>{if(active(k)||k==='ASPD'&&n(p.interval)>0&&p.rules?.ASPD?.mode!=='Ignore')p.rules[k]={...p.rules[k],mode};};
+ if(chaosTank){set('ASPD','Required 2');set('DD','Required 2');set('EVA','Required 2');for(const k of ['DEF','HP','Lifesteal'])set(k,'High priority');p.effectRank=1;}
+ else if(tank){set('ASPD',barb?'Required 1':'Required 2');for(const k of ['EVA','DD','DEF','HP'])set(k,'Required 2');for(const k of ['Lifesteal','CRIT','CD','ATK',...RACES])set(k,'High priority');}
+ else{set('ASPD','Required 1');set('CRIT','Required 2');set('EVA','Required 2');for(const k of ['CD','ATK',...RACES])set(k,'Maximize');if(chaosDps&&p.preferred==='Demonlord'&&['Preferred','Required'].includes(p.priority)){p.priority='Required';p.effectRank=1;set('ASPD','Required 2');set('CRIT','Required 3');}}
+ return p;
+}
 function initialRules(p){
- const id=p.id.toLowerCase(), tank=/tank|guardian|barbarian|oppositer|high priest|battle commander/.test(id), chaosTank=/dark lord.*chaos|oppositer.*chaos/.test(id), farmer=/inquisitor.*farmer/.test(id), berserker=p.cls==='Berserker';
+ const id=p.id.toLowerCase(),tank=/tank|guardian|barbarian|oppositer|high priest|battle commander/.test(id),chaosTank=/dark lord.*chaos|oppositer.*chaos/.test(id);
  const race=RACES.filter(k=>Number(p.goals[k])>0).sort((a,b)=>p.goals[b]-p.goals[a])[0]||'Neutral';
  const rules={};for(const k of Object.keys(p.goals)){const g=Number(p.goals[k])||0;rules[k]={mode:g>0?'Maximize':'Ignore',weight:null};}
  if(p.interval>0)rules.ASPD={mode:'Required 1',weight:null};
- if(tank){if(p.goals.EVA>0)rules.EVA.mode='Required 2';if(p.goals.DD>0)rules.DD.mode=chaosTank?'Required 2':'High priority';if(p.goals.DEF>0)rules.DEF.mode='High priority';if(p.goals.HP>0)rules.HP.mode='Maximize';if(p.goals.Lifesteal>0)rules.Lifesteal.mode='High priority';if(chaosTank){rules.DD.mode='Required 2';rules.EVA.mode='Required 3';rules.ASPD.mode='Required 4';/* one rune is not a verified 10% cap: a positive roll is the planning proxy */}else{if(p.interval>0)rules.ASPD.mode='Required 3';if(p.goals.EVA>0)rules.EVA.mode='Required 1';}}
- else{if(p.goals.CRIT>0)rules.CRIT.mode='Required 2';if(p.goals.EVA>0)rules.EVA.mode=farmer?'Required 3':'Maximize';}
  const teamPriority=chaosTank?4:/conjuror.*chaos/.test(id)?3:/arcane archer|deadeye|inquisitor/.test(id)?2:1;
- return {rules,role:tank?'Tank':'DPS',race,teamPriority,shortage:tank?'Strict progress':'Combat output',effectRank:chaosTank?1:2,focus:race==='Neutral'?0:.15};
+ const r={rules,role:tank?'Tank':'DPS',race,teamPriority,shortage:'Balanced progress',effectRank:chaosTank?1:2,focus:race==='Neutral'?0:.15};
+ const out=balancedTemplate({...p,...r});return {...r,rules:out.rules,shortage:out.shortage,effectRank:out.effectRank};
 }
 function initializeRequirements(d){
+ initBonuses(d);
+ // Upgrade only the stock B30 policy; preserve deliberate non-default choices and hunter overrides.
+ if(!d.settings.balanceDefaultsV44){for(const p of d.profiles){if(p.id==='Inquisitor • B30 farmer'&&p.shortage==='Combat output'&&p.rules?.CRIT?.mode==='Required 2'&&p.rules?.EVA?.mode==='Required 3'){p.shortage='Balanced progress';p.rules.EVA.mode='Required 2';}}d.settings.balanceDefaultsV44=true;}
  if(!STAGES.some(s=>s.value===d.settings.allocationStage))d.settings.allocationStage='boost';
  if(typeof d.settings.releaseLowerSpeed!=='boolean')d.settings.releaseLowerSpeed=false;
  for(const p of d.profiles){let r=initialRules(p);if(!p.rules)p.rules=r.rules;else for(const [k,v] of Object.entries(r.rules))if(!p.rules[k])p.rules[k]=v;for(const k of ['role','race','teamPriority','shortage','effectRank','focus'])if(p[k]===undefined)p[k]=r[k];}
@@ -46,6 +69,10 @@ function initializeRequirements(d){
  add('Deadeye • boss killer','Arcane Archer • boss killer',{stage:'Paragon / Boss',source:'2026 community Deadeye recommendations; provisional',confidence:'Provisional Paragon template',notes:'Phoenix + Mystic Arrow. Paragon skill effects not simulated; use actual weapon speed. Adjust goals with in-game testing.'});
  for(const [race,stage] of [['Undead','Chaos 1–10'],['Animal','Chaos 11–20'],['Primate','Chaos 11–20']])add('Conjuror • Chaos '+race.toLowerCase(),'Conjuror • Chaos demon',{stage,goals:{Demon:0,[race]:230},source:'Community alternate Chaos races; soft goal provisional',confidence:'Provisional alternate-race template',notes:'Use only against the matching enemies. Select individually; no race assumption for unrelated builds.'});
  add('Scout • demon DPS','Scout • neutral',{stage:'Demon farming',goals:{Demon:210,ATK:0,CD:160},source:'Excision historical demon Scout',confidence:'Historical template',notes:'Race-specific alternative; not a required Chaos field hunter.'});
+ // One-time migration requested by the user: use role-based shared priorities for every
+ // configured template, including configured custom profiles. Numeric goals, weights,
+ // explicit Ignore, effect overrides, and per-hunter overrides stay intact.
+ if(!d.settings.balanceAllV44){for(const p of d.profiles)balancedTemplate(p);d.settings.balanceAllV44=true;}
  // Preserve existing templates, targets and all user choices. A hunter can choose a new named template explicitly.
  for(const h of d.hunters){if(!h.overrides||typeof h.overrides!=='object'||Array.isArray(h.overrides))h.overrides={};}
 }
@@ -54,28 +81,30 @@ function statRule(p,k){let r=p?.rules?.[k],g=n(p?.goals?.[k]);return {mode:RULE_
 function rankOf(mode){return /^Required [1-4]$/.test(mode)?Number(mode.slice(-1)):0;}
 function clamp(v,a=0,b=1){return Math.min(b,Math.max(a,v))}
 function objectiveModel(h,p,m){
- const raw=Array(BAND).fill(0), req=[], priority=tier(p?.teamPriority), weight=allocationStage()==='balanced'?priority:1, strict=p?.shortage==='Strict progress'||p?.role==='Tank';let high=0,weighted=0,waste=0;
- const reqAdd=(key,rank,met,progress,label,unknown=false)=>{req.push({key,rank,met,progress:clamp(progress),label,unknown});if(met)raw[2*(rank-1)]+=weight;if(strict)raw[2*(rank-1)+1]+=weight*clamp(progress);};
+ const raw=Array(BAND).fill(0), req=[], priority=tier(p?.teamPriority), weight=allocationStage()==='balanced'?priority:1, strict=p?.shortage==='Strict progress', balanced=p?.shortage==='Balanced progress';let high=0,weighted=0,waste=0;
+ const reqAdd=(key,rank,met,progress,label,unknown=false)=>{req.push({key,rank,met,progress:clamp(progress),label,unknown});if(balanced){const x=clamp(progress);raw[2*(rank-1)]+=weight*(1-(1-x)**2);if(met)raw[2*(rank-1)+1]+=weight;}else{if(met)raw[2*(rank-1)]+=weight;if(strict)raw[2*(rank-1)+1]+=weight*clamp(progress);}};
  for(const k of statNames()){
   const r=statRule(p,k),g=n(m.goals[k]),v=n(m.total[k]),opt=option(k),cap=n(opt.cap),q=cap>0?Math.min(v,cap):v,rank=rankOf(r.mode),race=RACES.includes(k);
+  waste+=n(m.wasted?.[k])/Math.max(1,n(opt.ref));
   if(r.mode==='Ignore'||race&&k!==p?.race){if(race&&v>0)waste+=v/Math.max(1,n(opt.ref));if(v<0)weighted+=v*n(data.settings.negative)/Math.max(1,n(opt.ref));continue;}
   const speed=k==='ASPD'&&m.target>0, known=!speed||m.interval!==null, met=speed?known&&m.interval<=m.target+EPS:g>0&&q>=g-EPS;
   const fraction=speed?(known?Math.min(1,m.target/m.interval):g>0?clamp(q/g):0):g>0?clamp(q/g):0;
   if(rank&&(speed||g>0))reqAdd(k,rank,met,fraction,speed?(m.berserker?'Before Fury':'Attack interval'):k,!known);
-  if(r.mode==='High priority'&&g>0)high+=r.weight*fraction;
+  if(r.mode==='High priority'&&g>0)high+=r.weight*(balanced?1-(1-fraction)**2:fraction);
   if(g>0){const surplus=(r.mode==='Maximize'&&!cap&&k!=='ASPD')?Math.max(0,n(opt.surplus)):0;weighted+=r.weight/Math.max(.001,n(opt.ref))*(Math.min(q,g)+Math.max(0,q-g)*surplus);}else if(r.mode==='Maximize'&&k!=='ASPD'||q<0)weighted+=q*r.weight/Math.max(.001,n(opt.ref));
  }
  if(m.ef.priority==='Required'){const rank=clamp(Math.trunc(n(p?.effectRank)||1),1,4);reqAdd('Effect',rank,m.effectOk,m.effectOk?1:0,m.ef.preferred||'Required effect');}
  // Relative normal-attack output, NOT in-game DPS. Treat percentages as additive
  // within each pool and apply only one selected enemy context. No guessed proc uptime.
  const use=k=>statRule(p,k).mode!=='Ignore', val=k=>{const q=use(k)?n(m.total[k]):0,cap=n(option(k).cap);return cap>0?Math.min(cap,q):q;};
- const attack=Math.max(.01,1+val('ATK')/100), crit=clamp((n(h.baseCrit)+Math.min(Math.max(0,n(option('CRIT').cap)||100),val('CRIT')))/100), critMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+val('CD')/100), race=RACES.includes(p?.race)&&use(p.race)?Math.max(.01,1+val(p.race)/100):1;
+ const effective=k=>permanentBonus(h,k)+val(k);
+ const attack=Math.max(.01,1+effective('ATK')/100), crit=clamp(effective('CRIT')/100), critMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+effective('CD')/100), race=RACES.includes(p?.race)&&use(p.race)?Math.max(.01,1+effective(p.race)/100):1;
  const interval=use('ASPD')?m.interval:null, speed=interval!==null?Math.max(.001,n(data.settings.floor))/Math.max(.001,interval):1;
- const actualPool=k=>{let q=n(m.total[k]),cap=n(option(k).cap);return cap>0?Math.min(q,cap):q;};
- const actualCrit=clamp((n(h.baseCrit)+actualPool('CRIT'))/100),actualMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+actualPool('CD')/100),actualRace=RACES.includes(p?.race)?Math.max(.01,1+actualPool(p.race)/100):1,attackScale=Math.max(.01,n(h.attackScale)||1);
+ const actualPool=k=>finalStat(h,k,m.total);
+ const actualCrit=clamp(actualPool('CRIT')/100),actualMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+actualPool('CD')/100),actualRace=RACES.includes(p?.race)?Math.max(.01,1+actualPool(p.race)/100):1,attackScale=Math.max(.01,n(h.attackScale)||1);
  const output=m.interval!==null?Math.max(.01,1+actualPool('ATK')/100)*(1+actualCrit*(actualMulti-1))*actualRace*Math.max(.001,n(data.settings.floor))/Math.max(.001,m.interval)*attackScale:null,proxy=p?.role==='DPS'?output:null;
  // Tank metric is a survival proxy without inventing a DEF formula. DEF is separately a high goal.
- const eva=clamp(val('EVA')/100,0,.99),dd=clamp(val('DD')/100),hp=Math.max(.01,1+val('HP')/100),tank=hp/Math.max(.001,(1-eva)*(1-.25*dd));
+ const eva=clamp(effective('EVA')/100,0,.99),dd=clamp(effective('DD')/100),hp=Math.max(.01,1+effective('HP')/100),tank=hp/Math.max(.001,(1-eva)*(1-.25*dd));
  // User-entered weights also affect estimated combat utility. The unweighted displayed DPS index stays physical.
  const mult=k=>use(k)?clamp(statRule(p,k).weight/Math.max(.001,n(option(k).weight)||1),0,5):0, critFactor=1+crit*(critMulti-1), critWeight=(mult('CRIT')+mult('CD'))/Math.max(1,Number(use('CRIT'))+Number(use('CD'))), racial=RACES.includes(p?.race)?p.race:null, focused=racial?clamp(val(racial)/Math.max(1,n(m.goals[racial])||230)):0;
  const damageUtility=Math.pow(attack,mult('ATK'))*Math.pow(Math.max(.001,critFactor),critWeight)*Math.pow(race,racial?mult(racial):0)*Math.pow(speed,mult('ASPD'))*Math.max(.01,n(h.attackScale)||1)*(1+clamp(n(p?.focus),0,2)*focused*focused);

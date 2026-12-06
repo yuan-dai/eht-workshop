@@ -1,3 +1,26 @@
+# EHT Workshop v4.4 — Balanced builds, calibration and gear caps
+
+## Update
+1. Export your current private backup in the existing app.
+2. Extract this ZIP and upload all 14 files to your existing GitHub Pages repository root, replacing the old files. Do not upload personal backups or Index-only JSON to GitHub.
+3. Reopen the existing app online and verify **v4.4**. The database key and backup schema are unchanged. Do not uninstall or clear website data.
+4. In Settings → Permanent buffs, import the separate personal Index-only JSON, or enter your current Collection + Set totals. Then calibrate from Hunters → Bulk CRIT / EVA calibration or an individual hunter. The Index import updates only Index totals.
+
+## Build logic
+- Every configured template (including configured custom templates) migrates once to Balanced progress with role-based shared priorities. Numeric targets, stat weights, intentional Ignore rules, progression tiers, individual overrides, inventory and locks remain. Existing template-level priority/shortage rules change once. Blank/future templates remain unconfigured. Reset individual overrides to template if you want them to inherit the new defaults.
+- DPS: attack interval first, CRIT and relevant EVA share the next rank. Chaos Conjurors: required Demonlord weapon effect first, attack interval next, CRIT next; ignore survival per Sasvatara. Other damage bonuses use complementary estimated combat output. Boss, PvP and Chaos racial specialization remains specific to the selected enemy.
+- Chaos Dark Lord: required Dodge first, ASPD/DD/EVA share the next rank, DEF/HP/lifesteal share supporting-stat progress. Other tanks balance defensive targets; Barbarian Fury speed comes first. A missing required effect remains an explicit warning. Compatible temporary weapons are allowed until the required weapon is available; already met effects are protected. Stun/taunt prohibitions and locks remain.
+- Shared ranks use concave normalized progress (1 minus squared deficit); completed-count tie-breaks follow progress. High priority supporting goals also use diminishing returns in Balanced progress. Combat output and Strict progress remain selectable. Stat thresholds are planning objectives, not hard feasibility guarantees.
+- Equipment + rune caps: CRIT 50%, EVA 40%, DD 100% (modeled probability), ASPD limit calculated per hunter from the 0.25 floor, weapon, innate speed, buffs and Fury. Excess capped rolls yield no extra positive combat utility and are penalized as a later tie-break. A piece with excess rolls may still be best because of other stats. The cap panel shows raw, cap and excess; editable build goals may be lower. ATK, DEF, HP, CD, racial and lifesteal targets are not asserted to be game caps. Reference rolls are scoring units, not verified per-tier maximum rolls. Official Hellfire ranges are not assumed to apply to Primal.
+
+## Calibration and assumptions
+- Secret Technique defaults: 10% CRIT/EVA, 15% HP/ATK/DEF; ASPD stays in its existing per-hunter field. Guild assumptions: 5% CRIT, 15% HP/ATK/DEF, 5% ASPD (existing global speed setting), no confirmed EVA. All editable. Index starts at zero until imported or entered; separate personal file is not bundled.
+- Calibrate equipped, gearless with no runes, or gearless with recorded runes. Enter displayed CRIT/EVA outside combat. Store residual outside equipment caps. Set global buffs and record runes first; uncalibrated individual residual is unknown (zero assumed). Existing legacy baseCrit is retained as an absolute non-gear total until calibrated. Recalibrate when individual bonuses change.
+- Guide sources: https://www.scribd.com/document/937354907/Eht-Comprehensive-Guide-by-Sasvatara-1 and https://www.scribd.com/document/699970593/EvilHunterTycoon-full-guide . Official caps: https://evilhunter.zendesk.com/hc/en-us/articles/360039882831-Hunter . Hellfire-specific ranges: https://evilhunter.zendesk.com/hc/en-us/articles/62990333441049-Hellfire-Tempering-Option-Table . Older build targets are starting points; modern evolution templates with no reliable numerical guide are provisional.
+- Combat estimates use additive bonuses, a relative normal-attack model and a survival proxy. Exact stacking, skill/proc damage, true DEF mitigation, enhancement effects, unique abilities, and physical iPhone deployment remain unverified. Solver remains heuristic. Test the actual game after equipping. Public ZIP uses the unchanged generic seed only.
+
+## Earlier releases (historical notes)
+
 # EHT Workshop v4.3 — progression-aware team optimization
 
 ## Update an existing installation

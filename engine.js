@@ -1,6 +1,6 @@
 'use strict';
 let data;
-const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='4.3';
+const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='4.4';
 // Legacy app-generated IDs encode Date.now() in base 36. Do not invent a date
 // for older/manual IDs that do not contain a plausible Unix millisecond stamp.
 function savedTime(i){
@@ -51,17 +51,18 @@ function speedDivisors(h,s=data.settings){const fury=h.cls==='Berserker'?Math.ma
 function beforeFuryFactor(h){if(!h)return 4;const d=speedDivisors(h);return d.with/d.without;}
 function model(h,items,p=profile(h)){
  const total={...h.extra}, slots=new Set(), duplicates=[], effects={}, ef=p?prefs(h,p):{}, s=data.settings;for(const i of items){if(slots.has(i.slot))duplicates.push(i.slot);slots.add(i.slot);for(const [k,v] of Object.entries(aggregate(i)))total[k]=n(total[k])+v;for(const r of i.effects||[]){if(!r.type)continue;if(ef.slot&&ef.slot!=='Any'&&ef.slot!==i.slot)continue;effects[r.type]=Math.max(effects[r.type]||0,n(r.roll))}}
- const weapon=items.find(i=>i.slot==='Weapon'), base=getBase(h,weapon), speedBonuses={innate:n(s.grade[h.grades?.ASPD]),characteristic:n(s.characteristic[h.characteristic]),secret:n(h.secret),guild:n(s.guild),global:n(s.globalASPD),other:n(h.other),extra:n(h.extra?.ASPD)}, other=speedBonuses.guild+speedBonuses.global+speedBonuses.innate+speedBonuses.characteristic+speedBonuses.secret+speedBonuses.other, divisors=speedDivisors(h,s), div=divisors.with, rawInterval=base*(1-(n(total.ASPD)+other)/100), interval=base>0?Math.max(n(s.floor),rawInterval/div):null, beforeFury=base>0?Math.max(n(s.floor),rawInterval/divisors.without):null, goals={...(p?.goals||{})};let target=p?.interval>0&&statRule(p,'ASPD').mode!=='Ignore'?Math.max(n(s.floor),n(p.interval)):0;if(target&&base>0)goals.ASPD=Math.max(0,100*(1-target*div/base)-other);else if(!target)goals.ASPD=0;
- let missing={},score=0;for(const k of statNames()){const o=option(k),g=n(goals[k]),v=n(total[k]),cap=n(o.cap),q=cap>0?Math.min(v,cap):v,goal=cap>0?Math.min(g,cap):g;goals[k]=statRule(p,k).mode==='Ignore'||RACES.includes(k)&&k!==p?.race?0:goal;missing[k]=Math.max(0,goals[k]-q);if(goal>0)score+=n(o.weight)/Math.max(.001,n(o.ref))*(Math.min(q,goal)+Math.max(0,q-goal)*n(o.surplus));else if(q<0)score+=q*n(s.negative)/Math.max(.001,n(o.ref))}
+ const weapon=items.find(i=>i.slot==='Weapon'), base=getBase(h,weapon), speedBonuses={innate:n(s.grade[h.grades?.ASPD]),characteristic:n(s.characteristic[h.characteristic]),secret:n(h.secret),guild:n(s.guild),global:n(s.globalASPD)+n(s.permanentBonuses?.index?.ASPD),other:n(h.other),extra:n(h.extra?.ASPD)}, other=speedBonuses.guild+speedBonuses.global+speedBonuses.innate+speedBonuses.characteristic+speedBonuses.secret+speedBonuses.other, divisors=speedDivisors(h,s), div=divisors.with, rawInterval=base*(1-(n(total.ASPD)+other)/100), interval=base>0?Math.max(n(s.floor),rawInterval/div):null, beforeFury=base>0?Math.max(n(s.floor),rawInterval/divisors.without):null, goals={...(p?.goals||{})};let target=p?.interval>0&&statRule(p,'ASPD').mode!=='Ignore'?Math.max(n(s.floor),n(p.interval)):0;if(target&&base>0)goals.ASPD=Math.max(0,100*(1-target*div/base)-other);else if(!target)goals.ASPD=0;
+ let missing={},wasted={},score=0;const speedCap=base>0?Math.max(0,100*(1-n(s.floor)*div/base)-other):null;for(const k of statNames()){const o=option(k),g=n(goals[k]),v=n(total[k]),cap=n(o.cap),q=gearPool(k,v),goal=cap>0?Math.min(g,cap):g;wasted[k]=k==='ASPD'&&speedCap!==null?Math.max(0,v-speedCap):Math.max(0,v-q);goals[k]=statRule(p,k).mode==='Ignore'||RACES.includes(k)&&k!==p?.race?0:goal;missing[k]=Math.max(0,goals[k]-q);if(goal>0)score+=n(o.weight)/Math.max(.001,n(o.ref))*(Math.min(q,goal)+Math.max(0,q-goal)*n(o.surplus));else if(q<0)score+=q*n(s.negative)/Math.max(.001,n(o.ref))}
  let prefRoll=n(effects[ef.preferred]),altRoll=n(effects[ef.alternative]),preferredOk=ef.preferred&&ef.preferred!=='None'&&prefRoll>0&&prefRoll>=n(ef.min),altOk=ef.alternative&&ef.alternative!=='None'&&altRoll>0&&altRoll>=n(ef.min),effectOk=!!(preferredOk||altOk),effectScore=0;const ew=ef.priority==='Required'?n(s.required):ef.priority==='Preferred'?n(s.preferred):ef.priority==='Optional'?n(s.optional):0;if(preferredOk)effectScore=Math.max(effectScore,ew*prefRoll/Math.max(1,n(option(ef.preferred).ref)));if(altOk)effectScore=Math.max(effectScore,ew*n(s.alt)*altRoll/Math.max(1,n(option(ef.alternative).ref)));score+=effectScore;
  const badAggro=!!ef.avoid&&items.some(i=>(i.effects||[]).some(r=>['Stun','Taunt'].includes(r.type)&&n(r.roll)>0)), known=SLOTS.length, unknown=[], empty=SLOTS.filter(k=>!slots.has(k)), speedKnown=!target||base>0;
- const m={total,goals,missing,score,interval,target,base,beforeFury,beforeFuryTarget:target?target*div/divisors.without:0,berserker:h.cls==='Berserker',fury:divisors.fury,speedBonuses,gearASPD:n(total.ASPD)-speedBonuses.extra,known,unknown,empty,speedKnown,duplicates,effectOk,effectScore,ef,badAggro,items,complete:!duplicates.length&&(!weapon||weapon.cls===h.cls)};return Object.assign(m,objectiveModel(h,p,m));
+ const final=Object.fromEntries(BONUS_STATS.filter(k=>k!=='ASPD').map(k=>[k,finalStat(h,k,total)]));
+ const m={total,final,goals,missing,wasted,speedCap,score,interval,target,base,beforeFury,beforeFuryTarget:target?target*div/divisors.without:0,berserker:h.cls==='Berserker',fury:divisors.fury,speedBonuses,gearASPD:n(total.ASPD)-speedBonuses.extra,known,unknown,empty,speedKnown,duplicates,effectOk,effectScore,ef,badAggro,items,complete:!duplicates.length&&(!weapon||weapon.cls===h.cls)};return Object.assign(m,objectiveModel(h,p,m));
 }
 function contexts(items=validItems(),hunters=active()){let map=eqMap(items);return hunters.filter(h=>configured(h)).map(h=>({h,p:profile(h),m:model(h,map[h.id]||[])}))}
 function compare(item,c,ignoreLock=false){let {h,p,m}=c,old=m.items.find(i=>i.slot===item.slot), result={h,old,before:m,after:m,score:0,objectiveDelta:ZERO(),allowed:false,reason:'',confirmed:false};if(item.slot==='Weapon'&&item.cls!==h.cls)return {...result,reason:'Wrong weapon class'};if(m.duplicates.length)return {...result,reason:'Duplicate equipped slots'};if(old?.locked&&!ignoreLock&&old.id!==item.id)return {...result,reason:'Current item locked'};if(item.locked&&item.owner&&item.owner!==h.id)return {...result,reason:'Item locked'};if(item.owner===h.id&&old?.id===item.id)return {...result,reason:'Already equipped'};
  const after=model(h,[...m.items.filter(i=>i.slot!==item.slot),item],p);result.after=after;result.score=after.score-m.score;result.objectiveDelta=modelDelta(after,m);result.confirmed=m.complete&&after.complete&&after.speedKnown&&m.speedKnown&&(!old||sameBasis(old,item));
  if(after.ef.avoid&&after.badAggro&&!m.badAggro||after.ef.avoid&&(item.effects||[]).some(r=>['Stun','Taunt'].includes(r.type)&&n(r.roll)>0))return {...result,reason:'Stun/Taunt conflicts with Chaos'};
- if(after.ef.priority==='Required'&&!after.effectOk&&(m.effectOk||after.ef.slot===item.slot))return {...result,reason:'Required '+after.ef.preferred+' effect missing'};
+ if(after.ef.priority==='Required'&&!after.effectOk&&m.effectOk)return {...result,reason:'Required '+after.ef.preferred+' effect missing'};
  if(data.settings.protect&&m.target&&m.interval!==null&&m.interval<=m.target+EPS&&(after.interval===null||after.interval>m.target+EPS))return {...result,reason:'Would break achieved ASPD target'};
  result.allowed=true;result.reason=positive(result.objectiveDelta)?(result.confirmed?'Recorded gear improves':'Estimated improvement; weapon speed or item quality needs verification'):'No modeled improvement';return result}
 function sameBasis(a,b){return a.tier===b.tier&&String(a.main||'')===String(b.main||'')&&String(a.virtue||'')===String(b.virtue||'')&&n(a.enhance)===n(b.enhance)&&n(a.sacred)===n(b.sacred)&&n(a.improve)===n(b.improve)&&String(a.unique||'')===String(b.unique||'')&&(!a.unique&&!b.unique)}
@@ -76,12 +77,9 @@ function legalLoadout(before,after,allowSpeedLoss=false){
  // Never introduce a prohibited proc; existing bad items may remain until replaced.
  if(after.ef.avoid&&after.items.some(i=>!before.items.some(j=>j.id===i.id)&&(i.effects||[]).some(r=>['Stun','Taunt'].includes(r.type)&&n(r.roll)>0)))return false;
  // Missing required effect on a partial build is a warning, not a blocker for other slots.
- // Never remove a satisfied requirement or put an incorrect new item in its designated slot.
- if(after.ef.priority==='Required'&&!after.effectOk){
-  if(before.effectOk)return false;
-  const slot=after.ef.slot;
-  if(slot&&slot!=='Any'&&after.items.some(i=>i.slot===slot&&!before.items.some(j=>j.id===i.id)))return false;
- }
+ // Keep a satisfied required effect. If unavailable, allow compatible temporary gear;
+ // the ranked objective and warnings expose the unmet effect.
+ if(after.ef.priority==='Required'&&!after.effectOk&&before.effectOk)return false;
  if(!allowSpeedLoss&&speedProtectionLoss(before,after))return false;
  return true;
 }
