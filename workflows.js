@@ -218,7 +218,7 @@ function reviewView(){
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.6</small>';
+    '<small>EHT Workshop 5.7</small>';
 }
 
 function buffsView(){

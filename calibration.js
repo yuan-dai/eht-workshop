@@ -21,12 +21,12 @@ function calibrationView(){
   const equipped=eqMap();
   calDirty=false;
   return heading(arg?(hunters[0]?.name||'Hunter calibration'):'Calibration')+
-    (hunters.length?'<small class="muted">Use current in-game totals with matching gear and runes.</small>':'')+
+    (hunters.length?'<small class="muted">Use current in-game totals with matching gear and runes. Grades save automatically.</small>':'')+
     (hunters.length>4?'<input id="calSearch" type="search" placeholder="Find a hunter" aria-label="Find a hunter to calibrate">':'')+
     hunters.map(h=>calibrationCard(h,equipped[h.id]||[])).join('')+
     (hunters.length?'':'<div class="empty">Add a hunter to calibrate their stats.</div>')+
     '<div id="calMessage" role="status"></div>'+
-    (hunters.length?'<div class="footer"><button class="primary" data-act="saveCalibration">Save changes</button></div>':'');
+    (hunters.length?'<div class="footer"><button class="primary" data-act="saveCalibration">Save calibration</button></div>':'');
 }
 
 function writeCalibration(h,crit,eva,currentItems,legacyItems){
@@ -45,7 +45,7 @@ function writeCalibration(h,crit,eva,currentItems,legacyItems){
   h.calibration.observed??={};
   for(const [key,result] of Object.entries(results)){
     h.calibration[key]=result.value;
-    h.calibration.observed[key]={value:result.observed,mode:'equipped',gear:result.effective,shared:result.global,technique:result.technique,characteristic:h.characteristic,characteristicBonus:characteristicBonus(h,key),at:new Date().toISOString()};
+    h.calibration.observed[key]={value:result.observed,mode:'equipped',gear:result.effective,shared:result.global,technique:result.technique,characteristic:h.characteristic,characteristicBonus:characteristicBonus(h,key),grade:h.grades?.[key]||'',at:new Date().toISOString()};
   }
   if(results.CRIT){delete h.baseCrit;delete h.baseCritIncludesTechnique;delete h.baseCritCharacteristic;}
   return '';
@@ -99,7 +99,7 @@ function calibrationPending(row,items){
 
 function showCalibrationError(error,field,h){
   const message=(h?(h.name||h.id)+': ':'')+error;
-  $('calMessage').innerHTML=`<p class="notice warn">${e(message)} Nothing saved.</p>`;
+  $('calMessage').innerHTML=`<p class="notice warn">${e(message)} Measurements and techniques not saved.</p>`;
   const search=$('calSearch');
   if(search){search.value='';search.dispatchEvent(new Event('input'));}
   if(field){field.setAttribute('aria-invalid','true');field.focus();}
@@ -113,7 +113,7 @@ function saveCalibration(){
     if(result.error)return showCalibrationError(result.error,result.field,result.h);
     if(result.edited||result.measured)pending.push(result);
   }
-  if(!pending.length){calDirty=false;return toast('No changes to save.');}
+  if(!pending.length){calDirty=false;return toast('Up to date');}
   for(const {h,copy} of pending){
     for(const key of ['techniques','grades','calibration','baseCrit','baseCritIncludesTechnique','baseCritCharacteristic']){
       if(Object.hasOwn(copy,key))h[key]=copy[key];
@@ -151,8 +151,15 @@ function leaveCalibration(){
 function wireCalibration(root){
   root.querySelectorAll('[data-cal],[data-technique],[data-grade]').forEach(input=>{
     input.addEventListener(input.tagName==='SELECT'?'change':'input',()=>{
-      calDirty=true;
       input.removeAttribute('aria-invalid');
+      if(input.hasAttribute('data-grade')){
+        const row=input.closest('[data-cal-id]');
+        // Persist grade corrections immediately, independently of any pending
+        // measurements or techniques (including invalid/blank measurements).
+        setHunterGrade(actualOwner(row?.dataset.calId),input.dataset.grade,input.value);
+        return;
+      }
+      calDirty=true;
     });
   });
   const search=$('calSearch');

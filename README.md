@@ -1,19 +1,19 @@
-# EHT Workshop 5.6
+# EHT Workshop 5.7
 
-Formula-based attack speed, characteristic-aware calculations, and simpler CRIT/EVA calibration.
+Synchronized hunter grades, formula-based attack speed, characteristic-aware calculations, and CRIT/EVA calibration.
 
 ## Install
 
 1. Export a backup from **Settings → Backup & restore** in the existing app.
 2. Extract this ZIP and upload **all 17 files** to the root of the **same GitHub Pages repository**, replacing matching files. Include `speed.js` alongside `calibration.js`, `triage.js` and `workflows.js`.
-3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.6**.
+3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.7**.
 4. Check your existing hunters and equipment. Restore the backup only if needed; importing replaces local data.
 
 Keep the same published URL and website storage. The package contains application files, not your personal roster. No build command or package installation is required.
 
 ## Calibrate CRIT and EVA
 
-Keep your gear and runes equipped. Make sure the recorded equipment and rune bonuses match the game, then open **Hunter → Calibrate** and enter the current displayed CRIT and/or EVA totals. Blank observations preserve saved measurements. The calculator subtracts modeled shared bonuses, each hunter’s technique and characteristic, and the capped gear/rune contribution to estimate the individual residual. The remaining controls are CRIT/EVA technique and innate grade. For other grades, use **Edit hunter → Details**. ASPD grade and technique are also editable in **Runes & bonuses → Attack speed**; shared guild ASPD is under **Settings → Shared bonuses**.
+Keep your gear and runes equipped. Make sure the recorded equipment and rune bonuses match the game, then open **Hunter → Calibrate** and enter the current displayed CRIT and/or EVA totals. Blank observations preserve saved measurements. The calculator subtracts modeled shared bonuses, each hunter’s technique and characteristic, and the capped gear/rune contribution to estimate the individual residual. The remaining controls are CRIT/EVA technique and innate grade. Grade changes save immediately to the single hunter grade record, independently of measurements or technique changes. All grades, including CRIT and EVA, are also editable in **Edit hunter → Details** and display the same values. Use **Save calibration** for measurements and technique edits. Correcting grade metadata does not overwrite any measured CRIT/EVA residuals. Previously saved grades are retained; unsaved edits from earlier versions cannot be recovered from the app. ASPD grade and technique are also editable in **Runes & bonuses → Attack speed**; shared guild ASPD is under **Settings → Shared bonuses**.
 
 The earlier ASPD measurement screen is removed. Imported v5.5 measurement fields are accepted and remain inert for backup compatibility; neither the old weapon reference nor the measurement-derived offset participates in any calculation. No new automatic-weapon record is created. Existing CRIT/EVA calibrations are migrated once, without changing their predictions for the same characteristic. If a characteristic has changed since an old measurement, recalibrate CRIT/EVA once.
 
@@ -71,7 +71,9 @@ The supplied 5.3 interpretation of legacy `baseCrit` plus an individual CRIT tec
 
 ## Validation and limits
 
-92 automated assertions passed against the uploaded v5.5 backup and synthetic loadouts, including all seven speed measurements, the preservation of 164 gear records and 30 hunter slots, characteristic migration, current-gear CRIT/EVA calibration, removal of the speed controls, and a depth-10 optimizer weapon-plus-armor test. The browser environment blocked local navigation; live iPhone/Safari rendering, actual browser storage persistence, and service-worker activation remain unverified. CRIT/EVA calibration depends on correct current gear, runes, and buffs. Characteristic combat-output and survival estimates remain planning proxies, not exact in-game DPS or damage simulations.
+For 5.7, 24 JavaScript assertions passed using simulated DOM events, a serialized storage round trip and the supplied backup. These cover immediate grade saving, both editor directions, failed observation validation, preservation of existing measurements and inventory, and recording fresh measurements. Actual browser navigation was blocked by the environment.
+
+In the prior 5.6 release, 92 automated assertions passed against the uploaded v5.5 backup and synthetic loadouts, including all seven speed measurements, the preservation of 164 gear records and 30 hunter slots, characteristic migration, current-gear CRIT/EVA calibration, removal of the speed controls, and a depth-10 optimizer weapon-plus-armor test. The browser environment blocked local navigation; live iPhone/Safari rendering, actual browser storage persistence, and service-worker activation remain unverified. CRIT/EVA calibration depends on correct current gear, runes, and buffs. Characteristic combat-output and survival estimates remain planning proxies, not exact in-game DPS or damage simulations.
 
 ## References
 
