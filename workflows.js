@@ -179,8 +179,8 @@ function hunterEquipment(h,m){
 function hunterView(){
   const h=actualOwner(arg);if(!h)return heading('Hunter not found');
   const m=model(h,eqMap()[h.id]||[]),p=profile(h);
-  return heading(h.name||'New hunter',[h.evolution||h.cls||'Unconfigured',h.status==='Planned'?'Planned':'',p?'P'+priorityRank(p.teamPriority||1):''].filter(Boolean).join(' · '),button('Edit','editHunter:'+h.id,'small plain'))+
-    card(metrics(m,h)+`<details class="target-details"><summary>Targets <small>${m.metCount} / ${m.requiredCount}</small></summary><div class="stack">${reqs(m)||'<small>No targets set.</small>'}${statsTable(m)}</div></details><div class="grid2 profile-actions">${button('Edit targets','targets:'+h.id)}${button('Calibrate','calibrate:'+h.id)}</div>`,'hunter-overview')+
+  return heading(h.name||'New hunter',[h.evolution||h.cls||'Unconfigured',h.characteristic||'Ordinary',h.status==='Planned'?'Planned':'',p?'P'+priorityRank(p.teamPriority||1):''].filter(Boolean).join(' · '),button('Edit','editHunter:'+h.id,'small plain'))+
+    card(metrics(m,h)+(characteristicSummary(h)?`<small class="characteristic-summary">${e(characteristicSummary(h))}${CHARACTERISTICS[h.characteristic]?.party?' · not applied automatically':''}</small>`:'')+`<details class="target-details"><summary>Targets <small>${m.metCount} / ${m.requiredCount}</small></summary><div class="stack">${reqs(m)||'<small>No targets set.</small>'}${statsTable(m)}</div></details><div class="grid2 profile-actions">${button('Edit targets','targets:'+h.id)}${button('Calibrate','calibrate:'+h.id)}</div>`,'hunter-overview')+
     `<div class="row between"><h2>Equipment</h2><small>${SLOTS.length-m.empty.length} / ${SLOTS.length}</small></div>`+
     card(hunterEquipment(h,m),'tight')+
     card(link('Runes & bonuses','','bonuses:'+h.id),'tight');
@@ -218,7 +218,7 @@ function reviewView(){
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.5</small>';
+    '<small>EHT Workshop 5.6</small>';
 }
 
 function buffsView(){

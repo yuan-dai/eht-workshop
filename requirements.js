@@ -8,13 +8,32 @@ function sharedBonus(k){const b=data.settings.permanentBonuses||{};return n(b.se
 // CRIT and EVA techniques are trained per hunter. Missing overrides retain the
 // existing shared defaults; loading an older backup does not alter its totals.
 function techniqueBonus(h,k){if(k==='ASPD')return n(h.secret);return ['CRIT','EVA'].includes(k)&&Number.isFinite(h.techniques?.[k])?h.techniques[k]:n(data.settings.permanentBonuses?.secret?.[k]);}
-function hunterBonuses(h,k){const b=data.settings.permanentBonuses||{};return techniqueBonus(h,k)+n(b.guild?.[k])+n(b.index?.[k]);}
+// Characteristic magnitudes: community Hunter Characteristics table; official guide confirms directions.
+// Party morale requires actual party membership and context, not a hunter's build label.
+const CHARACTERISTICS={Heroic:{ATK:7,ASPD:7,'Move speed':7},Swift:{ASPD:10},Strong:{ATK:10},'Man of Steel':{incomingDamage:.9},Sharp:{CRIT:3},Nimble:{EVA:3},'Fast Runner':{'Move speed':10},Fragile:{ATK:-10},Dull:{CRIT:-3},Sluggish:{EVA:-3},Slow:{'Move speed':-10},Thickheaded:{ASPD:-10},Charismatic:{party:5},'Strong Leadership':{party:true},'Dead Weight':{party:-5},Ordinary:{},Gambler:{}};
+function characteristicBonus(h,k,s=data.settings){const t=h?.characteristic;return k==='ASPD'?n(s.characteristic?.[t]??CHARACTERISTICS[t]?.ASPD):n(CHARACTERISTICS[t]?.[k]);}
+function characteristicDamageTaken(h){return CHARACTERISTICS[h?.characteristic]?.incomingDamage??1;}
+function characteristicSummary(h){const t=h?.characteristic||'Ordinary',c=CHARACTERISTICS[t]||{},parts=[];for(const k of ['ASPD','ATK','CRIT','EVA','Move speed']){const v=characteristicBonus(h,k);if(v)parts.push((v>0?'+':'')+f(v)+'% '+k);}if(c.incomingDamage)parts.push('−10% damage taken');if(c.party)parts.push(typeof c.party==='number'?(c.party>0?'+':'')+c.party+'% party stats · situational':'Party morale · situational');if(t==='Gambler'||t==='Slight of Hand')parts.push('Enhancement');return parts.join(' · ');}
+function migrateCharacteristics(d){
+ // Preserve old calibrated totals, which already absorbed Sharp/Nimble.
+ // The prior characteristic at measurement was not recorded. For legacy records,
+ // use the saved hunter's characteristic as the reference (no numerical drift).
+ for(const [t,c] of Object.entries(CHARACTERISTICS)){if(!Number.isFinite(d.settings.characteristic[t]))d.settings.characteristic[t]=n(c.ASPD);}
+ for(const h of d.hunters){
+  if(h.calibration&&h.calibration.characteristicVersion!==1){
+   for(const k of ['CRIT','EVA'])if(Number.isFinite(h.calibration[k]))h.calibration[k]-=characteristicBonus(h,k,d.settings);
+   h.calibration.characteristicVersion=1;
+  }
+  if(Number.isFinite(h.baseCrit)&&!Number.isFinite(h.baseCritCharacteristic))h.baseCritCharacteristic=characteristicBonus(h,'CRIT',d.settings);
+ }
+}
+function hunterBonuses(h,k){const b=data.settings.permanentBonuses||{};return techniqueBonus(h,k)+n(b.guild?.[k])+n(b.index?.[k])+characteristicBonus(h,k);}
 function permanentBonus(h,k){
  if(k==='CRIT'||k==='EVA'){
   if(Number.isFinite(h.calibration?.[k]))return hunterBonuses(h,k)+h.calibration[k];
   // Unmarked legacy totals retain the supplied v5.3 interpretation. A v5.4
   // technique edit stores its effective absolute total and marks it once.
-  if(k==='CRIT'&&Number.isFinite(h.baseCrit))return h.baseCrit+(h.baseCritIncludesTechnique===true?0:techniqueBonus(h,k)-n(data.settings.permanentBonuses?.secret?.[k]));
+  if(k==='CRIT'&&Number.isFinite(h.baseCrit))return h.baseCrit+(h.baseCritIncludesTechnique===true?0:techniqueBonus(h,k)-n(data.settings.permanentBonuses?.secret?.[k]))+characteristicBonus(h,k)-n(h.baseCritCharacteristic);
  }
  return hunterBonuses(h,k);
 }
@@ -70,6 +89,7 @@ function initialRules(p){
 }
 function initializeRequirements(d){
  initBonuses(d);
+ migrateCharacteristics(d);
  // Upgrade only the stock B30 policy; preserve deliberate non-default choices and hunter overrides.
  if(!d.settings.balanceDefaultsV44){for(const p of d.profiles){if(p.id==='Inquisitor • B30 farmer'&&p.shortage==='Combat output'&&p.rules?.CRIT?.mode==='Required 2'&&p.rules?.EVA?.mode==='Required 3'){p.shortage='Balanced progress';p.rules.EVA.mode='Required 2';}}d.settings.balanceDefaultsV44=true;}
  if(!STAGES.some(s=>s.value===d.settings.allocationStage))d.settings.allocationStage='boost';
@@ -116,11 +136,11 @@ function objectiveModel(h,p,m){
  const actualCrit=clamp(actualPool('CRIT')/100),actualMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+actualPool('CD')/100),actualRace=RACES.includes(p?.race)?Math.max(.01,1+actualPool(p.race)/100):1,attackScale=Math.max(.01,n(h.attackScale)||1);
  const output=m.interval!==null?Math.max(.01,1+actualPool('ATK')/100)*(1+actualCrit*(actualMulti-1))*actualRace*Math.max(.001,n(data.settings.floor))/Math.max(.001,m.interval)*attackScale:null,proxy=p?.role==='DPS'?output:null;
  // Tank metric is a survival proxy without inventing a DEF formula. DEF is separately a high goal.
- const eva=clamp(effective('EVA')/100,0,.99),dd=clamp(effective('DD')/100),hp=Math.max(.01,1+effective('HP')/100),tank=hp/Math.max(.001,(1-eva)*(1-.25*dd));
+ const eva=clamp(effective('EVA')/100,0,.99),dd=clamp(effective('DD')/100),hp=Math.max(.01,1+effective('HP')/100),tank=hp/Math.max(.001,(1-eva)*(1-.25*dd)*characteristicDamageTaken(h));
  // User-entered weights also affect estimated combat utility. The unweighted displayed DPS index stays physical.
  const mult=k=>use(k)?clamp(statRule(p,k).weight/Math.max(.001,n(option(k).weight)||1),0,5):0, critFactor=1+crit*(critMulti-1), critWeight=(mult('CRIT')+mult('CD'))/Math.max(1,Number(use('CRIT'))+Number(use('CD'))), racial=RACES.includes(p?.race)?p.race:null, focused=racial?clamp(val(racial)/Math.max(1,n(m.goals[racial])||230)):0;
  const damageUtility=Math.pow(attack,mult('ATK'))*Math.pow(Math.max(.001,critFactor),critWeight)*Math.pow(race,racial?mult(racial):0)*Math.pow(speed,mult('ASPD'))*Math.max(.01,n(h.attackScale)||1)*(1+clamp(n(p?.focus),0,2)*focused*focused);
- const survivalUtility=Math.pow(hp,mult('HP'))/Math.max(.001,Math.pow(1-eva,mult('EVA'))*Math.pow(1-.25*dd,mult('DD')));
+ const survivalUtility=Math.pow(hp,mult('HP'))/Math.max(.001,Math.pow(1-eva,mult('EVA'))*Math.pow(1-.25*dd,mult('DD'))*characteristicDamageTaken(h));
  raw[8]=weight*high;raw[9]=weight*(p?.role==='Tank'?survivalUtility:m.interval===null?0:damageUtility);raw[10]=weight*(weighted+m.effectScore);raw[11]=-weight*waste;const objective=ZERO();objective.splice(priorityBand(priority),BAND,...raw.map(quant));
  return {objective,requirements:req.sort((a,b)=>a.rank-b.rank),metCount:req.filter(r=>r.met).length,requiredCount:req.length,proxy,output,tankProxy:p?.role==='Tank'?tank:null,teamPriority:priority,role:p?.role||'DPS',race:p?.race||'Neutral',shortage:p?.shortage||'Combat output',score:weighted+m.effectScore};
 }

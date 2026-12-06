@@ -1,64 +1,39 @@
-# EHT Workshop 5.5
+# EHT Workshop 5.6
 
-Weapon-aware attack-speed calibration, with the compact iPhone interface and roster-wide craft decisions retained from 5.4.
+Formula-based attack speed, characteristic-aware calculations, and simpler CRIT/EVA calibration.
 
 ## Install
 
 1. Export a backup from **Settings → Backup & restore** in the existing app.
-2. Extract this ZIP and upload **all 17 files** to the root of the **same GitHub Pages repository**, replacing matching files. Include the new `speed.js` module alongside `calibration.js`, `triage.js` and `workflows.js`.
-3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.5**.
+2. Extract this ZIP and upload **all 17 files** to the root of the **same GitHub Pages repository**, replacing matching files. Include `speed.js` alongside `calibration.js`, `triage.js` and `workflows.js`.
+3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.6**.
 4. Check your existing hunters and equipment. Restore the backup only if needed; importing replaces local data.
 
 Keep the same published URL and website storage. The package contains application files, not your personal roster. No build command or package installation is required.
 
-## Calibrate attack speed
+## Calibrate CRIT and EVA
 
-ASPD calibration uses a **“naked” hunter**: remove all equipped gear, leaving the game's automatic weapon. That weapon still has an attack interval, and its value differs by class. Enter its actual value manually for each hunter; the app does not assume a universal automatic-weapon interval.
+Keep your gear and runes equipped. Make sure the recorded equipment and rune bonuses match the game, then open **Hunter → Calibrate** and enter the current displayed CRIT and/or EVA totals. Blank observations preserve saved measurements. The calculator subtracts modeled shared bonuses, each hunter’s technique and characteristic, and the capped gear/rune contribution to estimate the individual residual. The remaining controls are CRIT/EVA technique and innate grade. For other grades, use **Edit hunter → Details**. ASPD grade and technique are also editable in **Runes & bonuses → Attack speed**; shared guild ASPD is under **Settings → Shared bonuses**.
 
-1. Remove the hunter's normal equipment **in-game and in the app**. Clear ASPD rune bonuses in both places too. The app rejects an ASPD measurement while equipment or an ASPD rune bonus remains recorded.
-2. Read the stats **out of combat, without temporary buffs**. For a Berserker, use the **before-Fury** reading.
-3. Open **Hunter → Calibrate**. Check the ASPD technique, innate grade and shared **Guild ASPD %** against their currently active in-game values.
-4. Enter the automatic weapon's ATK SPD under **Weapon · s**, and the hunter's displayed ATK SPD under **Hunter · s**. Both fields use seconds, so a lower value means faster attacks.
-5. Save. For Soriks and Morris, the supplied naked readings are **2.00** for the automatic weapon and **0.96** for the hunter. Calibrate each hunter separately.
+The earlier ASPD measurement screen is removed. Imported v5.5 measurement fields are accepted and remain inert for backup compatibility; neither the old weapon reference nor the measurement-derived offset participates in any calculation. No new automatic-weapon record is created. Existing CRIT/EVA calibrations are migrated once, without changing their predictions for the same characteristic. If a characteristic has changed since an old measurement, recalibrate CRIT/EVA once.
 
-A reading at **0.25 seconds** cannot establish the underlying multiplier: different uncapped model values can produce the same displayed floor. This does not establish that attacks actually occur faster than the floor. The app therefore requires an observed interval above **0.25**, or above the configured minimum if that is higher. It also rejects incomplete pairs, invalid numbers and materially incompatible weapon/Quicken values.
+## Formula-based attack speed
 
-The automatic weapon is saved as hunter calibration information. **It is never added to Gear or Storage, never occupies an inventory slot, and cannot be assigned by the optimizer.**
+The model uses the actual recorded weapon interval, the innate ASPD grade, characteristic, technique, guild, Index/global, other ASPD bonuses, gear and runes. The existing Quicken/Fury model is retained. Before the floor is applied:
 
-### Why the two Inquisitor readings agree
+`interval = weapon base × (1 − total ASPD bonus / 100) / (Fury + Quicken contribution)`
 
-| Weapon interval | Hunter interval | Hunter ÷ weapon |
-| --- | --- | --- |
-| 2.00 s, automatic weapon | 0.96 s | 0.48 |
-| 2.50 s, test weapon | 1.20 s | 0.48 |
+Outside Fury, use 1 in place of Fury. The minimum is 0.25 s by default. With no recorded weapon, the profile labels a configured base estimate **Planned weapon**; the optimizer cannot count an empty weapon slot as meeting a speed threshold. A real recorded weapon is required for a complete usable build. Enter its actual interval where possible. Class/family fallback intervals are planning assumptions.
 
-Both displayed measurements give the same **0.48 multiplier**. Applying it to the previous 2.40-second fallback gives **1.152 seconds**, which displays as **1.15**. This explains the reported discrepancy without inventing an extra guild or technique bonus.
+The seven calibrated records in the supplied backup support the additive model: the two Paladins match exactly, and the Sorcerers match to within 0.005 seconds (display precision). In particular, a 52% bonus gives 2.00 × 0.48 = 0.96 and 2.50 × 0.48 = 1.20. The sample does not separately verify Quicken, Fury, other innate grades or every gear interaction.
 
-These observations validate weapon scaling at the tested bonuses. They do not identify every underlying contribution. With a divisor of one, a 0.48 multiplier is equivalent to a 52% reduction; Quicken and other modeled mechanics affect how the components are separated. Displayed values are rounded, so calibration reflects the precision of the readings supplied.
+## Characteristics
 
-### How the saved calibration is used
+The hunter list displays each characteristic beside the hunter’s name, and the profile summarizes its modeled effect. The shared engine uses Heroic/Swift/Thickheaded ASPD, Heroic/Strong/Fragile ATK, Sharp/Dull CRIT, Nimble/Sluggish EVA, movement bonuses, and Man of Steel's separate 0.90 incoming-damage multiplier in the survival proxy. That multiplier is not added to gear DD chance. Party effects (Charismatic, Strong Leadership, Dead Weight) remain situational; without actual party composition and activation conditions they are not assumed to be permanently active. Noncombat effects are not modeled. Official documentation confirms effect directions; numerical characteristic values come from the community wiki (see references).
 
-The app records the automatic weapon's physical interval separately from the hunter's calibration adjustment. It derives that adjustment after accounting for the recorded innate grade, characteristic, technique, guild bonus, Index/global bonuses, other bonuses and the existing Quicken model. It does not add the same active technique or guild contribution a second time.
+## Optimize
 
-When you equip a real weapon, **that weapon's entered interval takes precedence**. Its ASPD stats and the rest of the loadout are evaluated together. The automatic weapon's interval does not become a fallback for an equipped weapon with an unknown interval. The real weapon interval field is directly visible when recording weapons in Craft.
-
-After calibration, actual changes to technique, guild, grade or other modeled bonuses adjust the prediction once. If you are correcting a recorded bonus that was **already active when you measured**, enter a fresh hunter reading in the same save. Otherwise the app will treat the edited value as a new in-game change.
-
-Blank observations preserve saved measurements. A previously entered automatic-weapon interval can remain visible without recalibrating; changing that interval requires a new hunter reading. All hunter edits and the shared guild edit are validated before any are saved. **Reset measurements** removes the ASPD correction and CRIT/EVA measurements while retaining the manually recorded physical automatic-weapon interval.
-
-### CRIT and EVA
-
-CRIT and EVA calibration still uses the hunter's **currently recorded equipment and runes**. It does not require the naked ASPD setup when the ASPD observation is blank. Enter the current displayed CRIT and/or EVA total; blank totals preserve their existing calibration.
-
-ASPD, CRIT and EVA technique values and innate grades remain together in the compact matrix. Individual CRIT/EVA techniques accept 0–10%; explicit zero values are preserved. There are no measurement-state selectors or repeated grade/technique summaries. A successful single-hunter save returns to the originating profile; bulk calibration stays open.
-
-## Optimize with calibrated speed
-
-Rebuild, Improve and Fill empty slots remain separate from Craft. Maximum depth **10** remains the default. The optimizer evaluates a real weapon and the rest of a hunter's gear together, using that weapon's interval and the calibrated bonuses when assessing speed thresholds.
-
-An automatic weapon cannot earn equipment-target credit. An empty recorded weapon slot remains incomplete for planning, and its speed target shows **Needs weapon** rather than being credited from the automatic weapon's faster interval. A calibrated naked reading can still appear on the hunter profile as the current observed setup.
-
-Review the proposed assignments, apply them in the app, then match them in-game. Unmet targets remain visible when available equipment cannot reach them. The search remains heuristic; calibration does not make it an exhaustive proof of the best equipment set. Locked gear, class compatibility, hunter eligibility and target-protection rules remain enforced.
+Rebuild, Improve and Fill empty slots remain separate from Craft. Maximum depth **10** remains the default. The optimizer uses the chosen real weapon and the rest of the equipment together to meet speed thresholds. It reports unmet targets when inventory is insufficient. It is a heuristic, not an exhaustive proof of the best assignment. Locks, class compatibility, priorities and achieved-speed protection remain enforced.
 
 ## Retained workflows
 
@@ -90,17 +65,13 @@ Routine rune edits show ASPD, CRIT, EVA and existing nonzero bonuses. Other rune
 
 ## Data compatibility
 
-The v1 backup format, IndexedDB key, application identity and seed data are retained. Existing profiles, targets, priorities, inventory IDs, individual techniques and CRIT/EVA calibrations remain available after import and reload. New ASPD calibration fields are optional; old backups do not receive invented measurements.
+The v1 backup format, IndexedDB key, application identity and seed data are retained. Existing profiles, targets, priorities, inventory IDs, individual techniques and CRIT/EVA calibrations remain available after import and reload. Old ASPD measurements are no longer needed and are ignored; the original backup remains compatible.
 
 The supplied 5.3 interpretation of legacy `baseCrit` plus an individual CRIT technique is retained. Marked legacy totals include that technique once. A fresh CRIT observation replaces the legacy value. If you manually used the unreleased 5.2 build with an unmarked, already-adjusted `baseCrit` and a CRIT override, enter the current in-game CRIT total once to resolve that older ambiguity.
 
 ## Validation and limits
 
-**115 automated checks passed** across weapon scaling, naked-calibration guards, capped readings, shared guild and technique edits, zero values, atomic saves, backup compatibility, actual optimizer-worker behavior, automatic-weapon planning limits, roster-wide craft decisions and the retained equipment workflows.
-
-Script syntax, referenced assets, service-worker coverage and ZIP integrity are checked during packaging. **Live iPhone/Safari rendering, browser IndexedDB persistence and service-worker activation have not been exercised in this environment.**
-
-Calibration is only as reliable as the weapon interval, displayed hunter reading and recorded conditions. It does not identify an unknown temporary buff, establish an unknown class mechanic, or recover an exact hidden value from a capped display. The app preserves the existing modeled mechanics and makes the measured adjustment explicit instead of assuming every hunter has the same automatic weapon.
+92 automated assertions passed against the uploaded v5.5 backup and synthetic loadouts, including all seven speed measurements, the preservation of 164 gear records and 30 hunter slots, characteristic migration, current-gear CRIT/EVA calibration, removal of the speed controls, and a depth-10 optimizer weapon-plus-armor test. The browser environment blocked local navigation; live iPhone/Safari rendering, actual browser storage persistence, and service-worker activation remain unverified. CRIT/EVA calibration depends on correct current gear, runes, and buffs. Characteristic combat-output and survival estimates remain planning proxies, not exact in-game DPS or damage simulations.
 
 ## References
 
@@ -108,6 +79,7 @@ The two weapon/hunter measurements and the fact that automatic-weapon intervals 
 
 - [Official Hunter documentation](https://evilhunter.zendesk.com/hc/en-us/articles/360039882831-Hunter): equipment CRIT/EVA caps and minimum attack interval. Equipment caps differ from the hunter's total displayed percentages.
 - [Official Hunter Characteristics](https://evilhunter.zendesk.com/hc/en-us/articles/360039887431-Hunter-Characteristics).
+- [Community characteristic magnitudes](https://evil-hunter-tycoon.fandom.com/wiki/Hunter_Characteristics).
 - [Official Chaos option modification](https://evilhunter.zendesk.com/hc/en-us/articles/24404869683225-How-to-use-the-Chaos-Option-Modification-function): DD is a chance of damage reduction, not an equivalent percentage of unconditional reduction.
 - [Sasvatara progression guide, version 1.373, community mirror](https://www.scribd.com/document/937354907/Eht-Comprehensive-Guide-by-Sasvatara-1).
 - [Excision/Riddim class-build guide, community mirror](https://www.scribd.com/document/699970593/EvilHunterTycoon-full-guide).
