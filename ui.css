@@ -1,4 +1,4 @@
-/* EHT Workshop 5.4 — one control system, with compact task-focused screens. */
+/* EHT Workshop 5.5 — one control system, with compact task-focused screens. */
 :root {
   color-scheme: light;
   --bg: #f2f2f7;
@@ -285,8 +285,13 @@ select.slot { font-size: 16px; font-weight: 600; }
 .card.tight > .empty-slot + .hunter-gear-row,
 .card.tight > .hunter-gear-row + .empty-slot { border-top: 1px solid var(--soft-line); }
 
-/* Per-hunter calibration: two totals and one compact three-stat matrix. */
+/* Manual weapon/ASPD readings, two totals and one compact technique matrix. */
 .cal-card { padding: 14px; }
+.cal-guild { display: grid; grid-template-columns: minmax(0, 1fr) 104px; align-items: center; gap: 12px; }
+.cal-guild > span { font-size: 14px; font-weight: 550; }
+.cal-guild input { text-align: center; }
+.cal-speed { display: flex; flex-direction: column; gap: 9px; }
+.cal-speed h3 { font-size: 14px; }
 .cal-hunter { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .cal-hunter h2 { overflow-wrap: anywhere; font-size: 17px; }
 .cal-hunter .row > small { flex: none; font-size: 11px; }

@@ -1,6 +1,6 @@
 'use strict';
 let data;
-const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='5.4';
+const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='5.5';
 // Legacy app-generated IDs encode Date.now() in base 36. Do not invent a date
 // for older/manual IDs that do not contain a plausible Unix millisecond stamp.
 function savedTime(i){
@@ -45,18 +45,38 @@ function aggregate(item){const v={};for(const r of item?.stats||[])if(r.type&&r.
 function prefs(h,p){return {preferred:h.preferred||p.preferred,alternative:h.alternative||p.alternative,priority:h.priority||p.priority,slot:h.effectSlot||p.effectSlot,min:h.minProc??p.minProc,avoid:p.avoid}}
 function eqMap(items=validItems()){let map={};for(const i of items)if(i.owner){(map[i.owner]??=[]).push(i)}return map}
 function configured(h,p=profile(h)){return !!p&&(p.interval>0&&statRule(p,'ASPD').mode!=='Ignore'||Object.entries(p.goals).some(([k,x])=>(n(x)>0&&statRule(p,k).mode!=='Ignore'||statRule(p,k).mode==='Maximize'&&k!=='ASPD'))||p.priority!=='Ignore')&&(p.cls==='Any'||p.cls===h.cls)}
-function getBase(h,weapon){return n(h.base)||n(weapon?.base)||((h.family==='Custom'||(weapon&&!['Ancient','Primal'].includes(weapon.tier)))?0:n(data.settings.base[h.cls]?.[h.family==='PvP / World Boss'?1:0]))}
+function getBase(h,weapon){
+ // The automatic weapon is present in-game only when the recorded slot is
+ // empty. Its manually entered base must never become an equipped weapon base.
+ if(!weapon&&n(h.automaticWeaponBase)>0&&(!h.speedCalibration?.cls||h.speedCalibration.cls===h.cls))return n(h.automaticWeaponBase);
+ // Actual equipment data takes precedence over an old per-hunter fallback.
+ if(weapon&&n(weapon.base)>0)return n(weapon.base);
+ if(n(h.base)>0)return n(h.base);
+ return h.family==='Custom'||weapon&&!['Ancient','Primal'].includes(weapon.tier)?0:
+   n(data.settings.base[h.cls]?.[h.family==='PvP / World Boss'?1:0]);
+}
 // Quicken and Fury share the denominator in the historical community formula.
 function speedDivisors(h,s=data.settings){const fury=h.cls==='Berserker'?Math.max(1,n(h.fury)):1,quicken=Math.max(0,n(s.quicken)*n(h.quicken));return {fury,quicken,without:1+quicken,with:fury+quicken};}
 function beforeFuryFactor(h){if(!h)return 4;const d=speedDivisors(h);return d.with/d.without;}
 function model(h,items,p=profile(h)){
  const total={...h.extra}, slots=new Set(), duplicates=[], effects={}, ef=p?prefs(h,p):{}, s=data.settings;for(const i of items){if(slots.has(i.slot))duplicates.push(i.slot);slots.add(i.slot);for(const [k,v] of Object.entries(aggregate(i)))total[k]=n(total[k])+v;for(const r of i.effects||[]){if(!r.type)continue;if(ef.slot&&ef.slot!=='Any'&&ef.slot!==i.slot)continue;effects[r.type]=Math.max(effects[r.type]||0,n(r.roll))}}
- const weapon=items.find(i=>i.slot==='Weapon'), base=getBase(h,weapon), speedBonuses={innate:n(s.grade[h.grades?.ASPD]),characteristic:n(s.characteristic[h.characteristic]),secret:n(h.secret),guild:n(s.guild),global:n(s.globalASPD)+n(s.permanentBonuses?.index?.ASPD),other:n(h.other),extra:n(h.extra?.ASPD)}, other=speedBonuses.guild+speedBonuses.global+speedBonuses.innate+speedBonuses.characteristic+speedBonuses.secret+speedBonuses.other, divisors=speedDivisors(h,s), div=divisors.with, rawInterval=base*(1-(n(total.ASPD)+other)/100), interval=base>0?Math.max(n(s.floor),rawInterval/div):null, beforeFury=base>0?Math.max(n(s.floor),rawInterval/divisors.without):null, goals={...(p?.goals||{})};let target=p?.interval>0&&statRule(p,'ASPD').mode!=='Ignore'?Math.max(n(s.floor),n(p.interval)):0;if(target&&base>0)goals.ASPD=Math.max(0,100*(1-target*div/base)-other);else if(!target)goals.ASPD=0;
+ const weapon=items.find(i=>i.slot==='Weapon'), base=getBase(h,weapon), speedBonuses=speedBonusesFor(h,s), other=speedBonuses.guild+speedBonuses.global+speedBonuses.innate+speedBonuses.characteristic+speedBonuses.secret+speedBonuses.other+n(speedBonuses.calibration), divisors=speedDivisors(h,s), div=divisors.with, rawInterval=base*(1-(n(total.ASPD)+other)/100), interval=base>0?Math.max(n(s.floor),rawInterval/div):null, beforeFury=base>0?Math.max(n(s.floor),rawInterval/divisors.without):null, goals={...(p?.goals||{})};let target=p?.interval>0&&statRule(p,'ASPD').mode!=='Ignore'?Math.max(n(s.floor),n(p.interval)):0;if(target&&base>0)goals.ASPD=Math.max(0,100*(1-target*div/base)-other);else if(!target)goals.ASPD=0;
  let missing={},wasted={},score=0;const speedCap=base>0?Math.max(0,100*(1-n(s.floor)*div/base)-other):null;for(const k of statNames()){const o=option(k),g=n(goals[k]),v=n(total[k]),cap=n(o.cap),q=gearPool(k,v),goal=cap>0?Math.min(g,cap):g;wasted[k]=k==='ASPD'&&speedCap!==null?Math.max(0,v-speedCap):Math.max(0,v-q);goals[k]=statRule(p,k).mode==='Ignore'||RACES.includes(k)&&k!==p?.race?0:goal;missing[k]=Math.max(0,goals[k]-q);if(goal>0)score+=n(o.weight)/Math.max(.001,n(o.ref))*(Math.min(q,goal)+Math.max(0,q-goal)*n(o.surplus));else if(q<0)score+=q*n(s.negative)/Math.max(.001,n(o.ref))}
  let prefRoll=n(effects[ef.preferred]),altRoll=n(effects[ef.alternative]),preferredOk=ef.preferred&&ef.preferred!=='None'&&prefRoll>0&&prefRoll>=n(ef.min),altOk=ef.alternative&&ef.alternative!=='None'&&altRoll>0&&altRoll>=n(ef.min),effectOk=!!(preferredOk||altOk),effectScore=0;const ew=ef.priority==='Required'?n(s.required):ef.priority==='Preferred'?n(s.preferred):ef.priority==='Optional'?n(s.optional):0;if(preferredOk)effectScore=Math.max(effectScore,ew*prefRoll/Math.max(1,n(option(ef.preferred).ref)));if(altOk)effectScore=Math.max(effectScore,ew*n(s.alt)*altRoll/Math.max(1,n(option(ef.alternative).ref)));score+=effectScore;
  const badAggro=!!ef.avoid&&items.some(i=>(i.effects||[]).some(r=>['Stun','Taunt'].includes(r.type)&&n(r.roll)>0)), known=SLOTS.length, unknown=[], empty=SLOTS.filter(k=>!slots.has(k)), speedKnown=!target||base>0;
  const final=Object.fromEntries(BONUS_STATS.filter(k=>k!=='ASPD').map(k=>[k,finalStat(h,k,total)]));
- const m={total,final,goals,missing,wasted,speedCap,score,interval,target,base,beforeFury,beforeFuryTarget:target?target*div/divisors.without:0,berserker:h.cls==='Berserker',fury:divisors.fury,speedBonuses,gearASPD:n(total.ASPD)-speedBonuses.extra,known,unknown,empty,speedKnown,duplicates,effectOk,effectScore,ef,badAggro,items,complete:!duplicates.length&&(!weapon||weapon.cls===h.cls)};return Object.assign(m,objectiveModel(h,p,m));
+ const m={total,final,goals,missing,wasted,speedCap,score,interval,target,base,beforeFury,beforeFuryTarget:target?target*div/divisors.without:0,berserker:h.cls==='Berserker',fury:divisors.fury,speedBonuses,gearASPD:n(total.ASPD)-speedBonuses.extra,known,unknown,empty,speedKnown,duplicates,effectOk,effectScore,ef,badAggro,items,complete:!duplicates.length&&(!weapon||weapon.cls===h.cls)};if(hasSpeedCalibration(h)){m.speedCalibrated=true;m.rawAttackInterval=base>0?rawInterval/div:null;}return Object.assign(m,objectiveModel(h,p,m));
+}
+function modelForPlan(h,items,p=profile(h)){
+ const m=model(h,items,p);
+ if(items.some(i=>i.slot==='Weapon'))return m;
+ // The automatic weapon is a valid physical calibration reference, but its
+ // faster interval must not persuade the optimizer to remove a real weapon or
+ // call an unfinished loadout's ASPD target complete. Other targets can still
+ // progress while the weapon slot is empty. Preserve the physical interval for
+ // display; only planning scores and requirement status use the unknown value.
+ const planning={...m,interval:null,goals:{...m.goals,ASPD:0}};
+ return Object.assign(m,objectiveModel(h,p,planning),{planningWithoutWeapon:true});
 }
 function contexts(items=validItems(),hunters=active()){let map=eqMap(items);return hunters.filter(h=>configured(h)).map(h=>({h,p:profile(h),m:model(h,map[h.id]||[])}))}
 function compare(item,c,ignoreLock=false){let {h,p,m}=c,old=m.items.find(i=>i.slot===item.slot), result={h,old,before:m,after:m,score:0,objectiveDelta:ZERO(),allowed:false,reason:'',confirmed:false};if(item.slot==='Weapon'&&item.cls!==h.cls)return {...result,reason:'Wrong weapon class'};if(m.duplicates.length)return {...result,reason:'Duplicate equipped slots'};if(old?.locked&&!ignoreLock&&old.id!==item.id)return {...result,reason:'Current item locked'};if(item.locked&&item.owner&&item.owner!==h.id)return {...result,reason:'Item locked'};if(item.owner===h.id&&old?.id===item.id)return {...result,reason:'Already equipped'};
@@ -85,7 +105,7 @@ function legalLoadout(before,after,allowSpeedLoss=false){
 }
 function optItemsValid(i,h){return !i.locked&&(i.slot!=='Weapon'||i.cls===h.cls)}
 
-function speedProtectionLoss(before,after){return !!(data.settings.protect&&before.target&&before.interval!==null&&before.interval<=before.target+EPS&&(after.interval===null||after.interval>before.target+EPS))}
+function speedProtectionLoss(before,after){return !!(!before.planningWithoutWeapon&&data.settings.protect&&before.target&&before.interval!==null&&before.interval<=before.target+EPS&&(after.planningWithoutWeapon||after.interval===null||after.interval>before.target+EPS))}
 function canReleaseSpeed(before,topTier){return allocationStage()!=='balanced'&&data.settings.releaseLowerSpeed===true&&before.teamPriority<topTier}
 // Required effects, aggro, weapon compatibility and locks are never relaxed. A speed
 // breakpoint may be surrendered only if an explicitly enabled transfer improves a higher tier.

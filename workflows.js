@@ -12,8 +12,8 @@ function rollRows(kind){
 
 function recordView(edit=false){
   const d=draft;
-  const customBase=d.slot==='Weapon'&&(!['Ancient','Primal'].includes(d.tier)||n(d.base)>0);
-  return card(`<div class="record-context grid2"><label class="field"><span>Equipment</span>${choices(SLOTS,d.slot,'Equipment type','data-draft="slot"')}</label>${field('Tier','tier',d.tier,[...new Set([...TIERS,d.tier])])}</div>${d.slot==='Weapon'?`<div class="${customBase?'grid2':'stack'}">${field('Class','cls',d.cls,[{value:'',label:'Choose class'},...CLASSES])}${customBase?field('Base interval · s','base',d.base||null,null,'number'):''}</div>`:''}<div class="form-header"><span>Stats</span><span>%</span><span></span></div>${rollRows('stats')}${d.effects.length?`<h3>Effects</h3>${rollRows('effects')}`:''}<div class="row between craft-add-row">${button('+ Stat','add:stats','plain')}${button('+ Effect','add:effects','plain')}</div><details><summary>Details</summary><div class="stack">${field('Name','name',d.name)}${d.slot==='Weapon'&&!customBase?field('Base interval · s','base',d.base||null,null,'number'):''}<div class="grid3">${['enhance','sacred','improve'].map(k=>field(k[0].toUpperCase()+k.slice(1),k,d[k],null,'number')).join('')}</div>${['main','virtue','unique','notes'].map(k=>field(k[0].toUpperCase()+k.slice(1),k,d[k])).join('')}</div></details>`,'craft-entry')+
+  const customBase=d.slot==='Weapon';
+  return card(`<div class="record-context grid2"><label class="field"><span>Equipment</span>${choices(SLOTS,d.slot,'Equipment type','data-draft="slot"')}</label>${field('Tier','tier',d.tier,[...new Set([...TIERS,d.tier])])}</div>${d.slot==='Weapon'?`<div class="${customBase?'grid2':'stack'}">${field('Class','cls',d.cls,[{value:'',label:'Choose class'},...CLASSES])}${customBase?field('ATK SPD · s','base',d.base||null,null,'number'):''}</div>`:''}<div class="form-header"><span>Stats</span><span>%</span><span></span></div>${rollRows('stats')}${d.effects.length?`<h3>Effects</h3>${rollRows('effects')}`:''}<div class="row between craft-add-row">${button('+ Stat','add:stats','plain')}${button('+ Effect','add:effects','plain')}</div><details><summary>Details</summary><div class="stack">${field('Name','name',d.name)}${d.slot==='Weapon'&&!customBase?field('ATK SPD · s','base',d.base||null,null,'number'):''}<div class="grid3">${['enhance','sacred','improve'].map(k=>field(k[0].toUpperCase()+k.slice(1),k,d[k],null,'number')).join('')}</div>${['main','virtue','unique','notes'].map(k=>field(k[0].toUpperCase()+k.slice(1),k,d[k])).join('')}</div></details>`,'craft-entry')+
     `<div class="footer craft-footer"><div id="evaluation" aria-live="polite" aria-atomic="true"></div><div class="craft-actions"><button id="skipItem" data-act="${edit?'back':'skipCraft'}">${edit?'Cancel':'Discard'}</button><button class="primary" id="saveItem" data-act="saveItem">${edit?'Save changes':'Save'}</button></div></div>`;
 }
 
@@ -187,7 +187,7 @@ function hunterView(){
 }
 
 function reqs(m){
-  return (m.requirements||m.req||[]).map(r=>`<div class="req"><span>${e(r.key==='DD'?'DD chance':r.label||r.key)}</span><b class="${r.met?'good':'warn'}">${r.key==='ASPD'?(m.interval===null?'Unknown':f(m.berserker?m.beforeFury:m.interval)+' / '+f(m.berserker?m.beforeFuryTarget:m.target)+' s'):r.key==='Effect'?(r.met?'✓':'Missing'):f(gearPool(r.key,n(m.total[r.key])))+' / '+f(n(m.goals[r.key]))+'%'}</b></div>`).join('');
+  return (m.requirements||m.req||[]).map(r=>`<div class="req"><span>${e(r.key==='DD'?'DD chance':r.label||r.key)}</span><b class="${r.met?'good':'warn'}">${r.key==='ASPD'?(m.planningWithoutWeapon?'Needs weapon':m.interval===null?'Unknown':f(m.berserker?m.beforeFury:m.interval)+' / '+f(m.berserker?m.beforeFuryTarget:m.target)+' s'):r.key==='Effect'?(r.met?'✓':'Missing'):f(gearPool(r.key,n(m.total[r.key])))+' / '+f(n(m.goals[r.key]))+'%'}</b></div>`).join('');
 }
 
 function statsTable(m){
@@ -204,8 +204,8 @@ function optimizeView(){
 }
 
 function planSummary(){
-  const checked=checkPlan(plan),moves=plan.changes.length;
-  return card(`<div class="row between"><h2>${moves?'Setup ready':'No improvement found'}</h2>${moves?`<strong>${moves} moves</strong>`:''}</div>${moves?`<small>${checked?checked.rows.length:0} hunters</small>${button('Review setup','review','primary full')}`:''}`);
+  const checked=checkPlan(plan),moves=plan.changes.length,unmet=checked?checked.rows.reduce((sum,r)=>sum+r.after.requiredCount-r.after.metCount,0):0;
+  return card(`<div class="row between"><h2>${moves?'Setup ready':'No improvement found'}</h2>${moves?`<strong>${moves} moves</strong>`:''}</div>${moves?`<small>${checked?checked.rows.length:0} hunters${unmet?' · '+unmet+' unmet target'+(unmet===1?'':'s'):''}</small>${button('Review setup','review','primary full')}`:''}`);
 }
 
 function reviewView(){
@@ -218,7 +218,7 @@ function reviewView(){
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.4</small>';
+    '<small>EHT Workshop 5.5</small>';
 }
 
 function buffsView(){

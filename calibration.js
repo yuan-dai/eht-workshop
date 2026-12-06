@@ -1,7 +1,7 @@
 'use strict';
 
-// This screen always uses the hunter's current recorded loadout. The old
-// measurement-state choices remain only as historical backup metadata.
+// CRIT/EVA use the current recorded loadout. ASPD measurements require the
+// automatic weapon with all recorded gear and ASPD runes removed.
 const CAL_CORE_STATS=['ASPD','CRIT','EVA'];
 
 function calibrationGradeOptions(value){
@@ -14,15 +14,20 @@ function calibrationCard(h,items){
   const otherGrades=[...new Set([...Object.keys(SEED.hunters[0].grades),...Object.keys(grades)])]
     .filter(k=>!CAL_CORE_STATS.includes(k));
   const observed=key=>`<label class="field"><span>In-game ${e(key)} %</span><input type="number" min="0" max="100" step="any" inputmode="decimal" data-cal="${key}" aria-label="${e(hunterLabel)} in-game ${key} percent" placeholder="${Number.isFinite(saved[key])||key==='CRIT'&&Number.isFinite(h.baseCrit)?'Keep saved':'Enter total'}" autocomplete="off"></label>`;
+  const savedSpeed=hasSpeedCalibration(h);
+  const hasSaved=['CRIT','EVA'].some(k=>Number.isFinite(saved[k]))||Number.isFinite(h.baseCrit)||!!h.speedCalibration;
+  const weaponBase=Number.isFinite(h.automaticWeaponBase)&&h.automaticWeaponBase>0?h.automaticWeaponBase:'';
+  const speed=`<div class="cal-speed"><h3>Attack speed</h3><div class="grid2"><label class="field"><span>Weapon · s</span><input type="number" min="0" step="any" inputmode="decimal" data-cal-speed="weaponBase" aria-label="${e(hunterLabel)} automatic weapon attack interval in seconds" value="${e(weaponBase)}" placeholder="Enter interval" autocomplete="off"></label><label class="field"><span>${h.cls==='Berserker'?'Before Fury':'Hunter'} · s</span><input type="number" min="${e(Math.max(.25,n(data.settings.floor)))}" step="any" inputmode="decimal" data-cal-speed="interval" aria-label="${e(hunterLabel)} ${h.cls==='Berserker'?'before Fury ':''}in-game attack interval in seconds" placeholder="${savedSpeed?'Keep saved':'Enter interval'}" autocomplete="off"></label></div></div>`;
   const core=CAL_CORE_STATS.map(key=>`<span class="cal-stat-name">${e(key)}</span><input type="number" min="0" ${key==='ASPD'?'':'max="10"'} step="any" inputmode="decimal" data-technique="${key}" aria-label="${e(hunterLabel)} ${key} technique percent" value="${e(techniqueBonus(h,key))}">${choices(calibrationGradeOptions(grades[key]),grades[key]||'',hunterLabel+' '+key+' innate grade',`data-grade="${key}"`)}`).join('');
-  return card(`<div class="cal-hunter" data-cal-id="${e(h.id)}" data-cal-search="${e((hunterLabel+' '+(h.evolution||h.cls||'')).toLowerCase())}">${arg?'':`<div class="row between"><div class="grow"><h2>${e(hunterLabel)}</h2><small>${e(h.evolution||h.cls||'Hunter')}</small></div><small>${items.length} / ${SLOTS.length} gear</small></div>`}<div class="cal-observed grid2">${observed('CRIT')}${observed('EVA')}</div><div class="cal-stat-grid"><span class="cal-col-head">Stat</span><span class="cal-col-head">Technique %</span><span class="cal-col-head">Innate grade</span>${core}</div>${otherGrades.length?`<details class="cal-extras"><summary>Other grades</summary><div class="grid2">${otherGrades.map(key=>`<label class="field"><span>${e(key)}</span>${choices(calibrationGradeOptions(grades[key]),grades[key]||'',hunterLabel+' '+key+' innate grade',`data-grade="${e(key)}"`)}</label>`).join('')}</div>${arg&&(['CRIT','EVA'].some(k=>Number.isFinite(saved[k]))||Number.isFinite(h.baseCrit))?button('Reset calibration','clearCalibration','plain danger full'):''}</details>`:''}</div>`,'cal-card');
+  return card(`<div class="cal-hunter" data-cal-id="${e(h.id)}" data-cal-search="${e((hunterLabel+' '+(h.evolution||h.cls||'')).toLowerCase())}">${arg?'':`<div class="row between"><div class="grow"><h2>${e(hunterLabel)}</h2><small>${e(h.evolution||h.cls||'Hunter')}</small></div><small>${items.length} / ${SLOTS.length} gear</small></div>`}${speed}<div class="cal-observed grid2">${observed('CRIT')}${observed('EVA')}</div><div class="cal-stat-grid"><span class="cal-col-head">Stat</span><span class="cal-col-head">Technique %</span><span class="cal-col-head">Innate grade</span>${core}</div>${otherGrades.length||arg&&hasSaved?`<details class="cal-extras"><summary>${otherGrades.length?'Other grades':'Details'}</summary>${otherGrades.length?`<div class="grid2">${otherGrades.map(key=>`<label class="field"><span>${e(key)}</span>${choices(calibrationGradeOptions(grades[key]),grades[key]||'',hunterLabel+' '+key+' innate grade',`data-grade="${e(key)}"`)}</label>`).join('')}</div>`:''}${arg&&hasSaved?button('Reset measurements','clearCalibration','plain danger full'):''}</details>`:''}</div>`,'cal-card');
 }
 
 function calibrationView(){
   const hunters=arg?[actualOwner(arg)].filter(Boolean):data.hunters.filter(h=>h.status!=='Empty');
   const equipped=eqMap();
   calDirty=false;
-  return heading(arg?(hunters[0]?.name||'Hunter calibration'):'Calibration','Uses equipped gear and runes.')+
+  return heading(arg?(hunters[0]?.name||'Hunter calibration'):'Calibration')+
+    (hunters.length?card(`<label class="cal-guild"><span>Guild ASPD %</span><input id="calGuildASPD" data-cal-guild="true" type="number" min="0" step="any" inputmode="decimal" aria-label="Shared guild ASPD percentage" value="${e(data.settings.guild)}"></label><small>ASPD: remove gear and ASPD runes; use the automatic weapon out of combat, without temporary buffs.</small>`,'cal-setup'):'')+
     (hunters.length>4?'<input id="calSearch" type="search" placeholder="Find a hunter" aria-label="Find a hunter to calibrate">':'')+
     hunters.map(h=>calibrationCard(h,equipped[h.id]||[])).join('')+
     (hunters.length?'':'<div class="empty">Add a hunter to calibrate their stats.</div>')+
@@ -51,7 +56,7 @@ function writeCalibration(h,crit,eva,currentItems,legacyItems){
   return '';
 }
 
-function calibrationPending(row,items){
+function calibrationPending(row,items,settings=data.settings){
   const h=actualOwner(row.dataset.calId);
   if(!h)return {error:'Hunter no longer exists.'};
   const copy=clone(h), observations={};
@@ -59,8 +64,8 @@ function calibrationPending(row,items){
   const fail=(error,field)=>({h,error,field});
   for(const key of ['CRIT','EVA']){
     const input=row.querySelector(`[data-cal="${key}"]`);
-    if(input.validity.badInput)return fail('Enter a valid '+key+' percentage.',input);
-    observations[key]=input.value;
+    if(input?.validity?.badInput)return fail('Enter a valid '+key+' percentage.',input);
+    observations[key]=input?.value??'';
   }
   // Validate a changed technique against its range. Unchanged legacy values
   // are preserved even if an older shared default was outside today's range.
@@ -89,50 +94,76 @@ function calibrationPending(row,items){
     const key=input.dataset.grade;
     if(input.value!==(h.grades?.[key]||'')){copy.grades[key]=input.value;edited=true;}
   }
-  const measured=observations.CRIT!==''||observations.EVA!=='';
+  let measured=observations.CRIT!==''||observations.EVA!=='';
   if(measured){
     const error=writeCalibration(copy,observations.CRIT,observations.EVA,items);
     if(error)return fail(error,row.querySelector(error.startsWith('EVA:')?'[data-cal="EVA"]':'[data-cal="CRIT"]'));
   }
+  const baseInput=row.querySelector('[data-cal-speed="weaponBase"]'),intervalInput=row.querySelector('[data-cal-speed="interval"]');
+  const weaponBase=baseInput?.value??'',observedInterval=intervalInput?.value??'';
+  if(baseInput?.validity?.badInput)return fail('Enter a valid automatic weapon interval.',baseInput);
+  if(intervalInput?.validity?.badInput)return fail('Enter a valid hunter interval.',intervalInput);
+  const baseChanged=weaponBase!==''&&Number(weaponBase)!==h.automaticWeaponBase;
+  if(observedInterval!==''||baseChanged){
+    if(observedInterval==='')return fail('Enter the hunter interval to calibrate ASPD.',intervalInput);
+    if(weaponBase==='')return fail('Enter the automatic weapon interval.',baseInput);
+    const result=speedCalibrationResult(copy,weaponBase,observedInterval,items,settings);
+    if(result.error)return fail(result.error,result.field==='weaponBase'?baseInput:intervalInput);
+    copy.automaticWeaponBase=result.automaticWeaponBase;
+    copy.speedCalibration=result.calibration;
+    measured=true;
+  }
   return {h,copy,edited,measured};
+}
+
+function showCalibrationError(error,field,h){
+  const message=(h?(h.name||h.id)+': ':'')+error;
+  $('calMessage').innerHTML=`<p class="notice warn">${e(message)} Nothing saved.</p>`;
+  const search=$('calSearch');
+  if(search){search.value='';search.dispatchEvent(new Event('input'));}
+  if(field){field.setAttribute('aria-invalid','true');field.focus();}
+  return toast(message);
 }
 
 function saveCalibration(){
   const equipped=eqMap(), pending=[];
+  const guildInput=$('calGuildASPD');
+  const hasGuildInput=guildInput?.dataset?.calGuild==='true';
+  let guild=data.settings.guild;
+  if(hasGuildInput){
+    guild=guildInput.valueAsNumber;
+    if(guildInput.validity?.badInput||guildInput.value===''||!Number.isFinite(guild)||guild<0)return showCalibrationError('Enter a valid guild ASPD percentage.',guildInput);
+  }
+  const guildChanged=guild!==data.settings.guild,settings=guildChanged?{...data.settings,guild}:data.settings;
   for(const row of document.querySelectorAll('[data-cal-id]')){
-    const result=calibrationPending(row,equipped[row.dataset.calId]||[]);
-    if(result.error){
-      const prefix=result.h?(result.h.name||result.h.id)+': ':'';
-      $('calMessage').innerHTML=`<p class="notice warn">${e(prefix+result.error)} Nothing saved.</p>`;
-      const search=$('calSearch');
-      if(search){search.value='';search.dispatchEvent(new Event('input'));}
-      if(result.field){result.field.setAttribute('aria-invalid','true');result.field.focus();}
-      return toast(prefix+result.error);
-    }
+    const result=calibrationPending(row,equipped[row.dataset.calId]||[],settings);
+    if(result.error)return showCalibrationError(result.error,result.field,result.h);
     if(result.edited||result.measured)pending.push(result);
   }
-  if(!pending.length){calDirty=false;return toast('No changes to save.');}
+  if(!pending.length&&!guildChanged){calDirty=false;return toast('No changes to save.');}
   for(const {h,copy} of pending){
-    for(const key of ['secret','techniques','grades','calibration','baseCrit','baseCritIncludesTechnique']){
+    for(const key of ['secret','techniques','grades','calibration','baseCrit','baseCritIncludesTechnique','automaticWeaponBase','speedCalibration']){
       if(Object.hasOwn(copy,key))h[key]=copy[key];
       else delete h[key];
     }
   }
+  data.settings.guild=guild;
   calDirty=false;
   change();
   if(arg&&historyStack.length)back();
   else render();
-  toast(pending.length===1?'Calibration saved':`${pending.length} hunters saved`);
+  toast(!pending.length?'Guild bonus saved':pending.length===1?'Calibration saved':`${pending.length} hunters saved`);
 }
 
 function clearCalibration(){
   const h=actualOwner(arg);
   if(!h)return;
-  if(!confirm('Reset saved CRIT and EVA measurements?'+(calDirty?' Unsaved edits will be discarded.':'')))return;
+  if(!confirm('Reset saved ASPD, CRIT and EVA measurements?'+(calDirty?' Unsaved edits will be discarded.':'')))return;
   calDirty=false;
   delete h.calibration;
   delete h.baseCrit;
   delete h.baseCritIncludesTechnique;
+  delete h.speedCalibration;
   change();
   render();
   toast('Calibration reset');
@@ -146,7 +177,7 @@ function leaveCalibration(){
 }
 
 function wireCalibration(root){
-  root.querySelectorAll('[data-cal],[data-technique],[data-grade]').forEach(input=>{
+  root.querySelectorAll('[data-cal],[data-cal-speed],[data-cal-guild],[data-technique],[data-grade]').forEach(input=>{
     input.addEventListener(input.tagName==='SELECT'?'change':'input',()=>{
       calDirty=true;
       input.removeAttribute('aria-invalid');
