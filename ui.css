@@ -428,3 +428,17 @@ progress { width: 100%; accent-color: var(--accent); }
 .hunter-name-line strong{min-width:0;overflow-wrap:anywhere}
 .hunter-characteristic{font-size:13px;font-weight:600;color:var(--accent);overflow-wrap:anywhere}
 .characteristic-summary{display:block;margin-top:6px;line-height:1.4}
+
+/* 5.8: roster order controls and per-hunter optimizer action. */
+.roster-tools{margin-top:-9px;margin-bottom:-9px}
+.roster-reorder-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--soft-line)}
+.roster-reorder-row:last-child{border-bottom:0}
+.roster-reorder-actions{display:flex;flex:none;gap:0}
+.roster-reorder-actions button{min-width:44px;width:44px;height:44px;min-height:44px;font-size:21px;padding:0}
+.roster-reorder-actions button:disabled{opacity:.25}
+.proposal-slot{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--soft-line)}
+.proposal-slot:first-child{padding-top:0}.proposal-slot:last-child{padding-bottom:0;border-bottom:0}
+.proposal-footer{position:fixed;z-index:22;bottom:calc(var(--nav-height) + var(--safe));left:0;right:0;background:var(--bar);border-top:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:9px max(16px,env(safe-area-inset-right,0px)) 9px max(16px,env(safe-area-inset-left,0px))}
+.proposal-footer-inner{max-width:688px;margin:0 auto;display:grid;gap:5px}
+.proposal-footer-inner small{max-height:38px;overflow:auto;color:var(--warn)}
+#screen[data-route="reviewHunter"]{padding-bottom:calc(var(--nav-height) + var(--safe) + 132px)}

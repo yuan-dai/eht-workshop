@@ -1,12 +1,12 @@
-# EHT Workshop 5.7
+# EHT Workshop 5.8
 
-Synchronized hunter grades, formula-based attack speed, characteristic-aware calculations, and CRIT/EVA calibration.
+Per-hunter equipment application, manual roster order, unlimited hunter records, and synchronized grades.
 
 ## Install
 
 1. Export a backup from **Settings → Backup & restore** in the existing app.
 2. Extract this ZIP and upload **all 17 files** to the root of the **same GitHub Pages repository**, replacing matching files. Include `speed.js` alongside `calibration.js`, `triage.js` and `workflows.js`.
-3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.7**.
+3. Open the existing app URL online. Allow the update to install, then close and reopen if necessary. Check that the header shows **5.8**.
 4. Check your existing hunters and equipment. Restore the backup only if needed; importing replaces local data.
 
 Keep the same published URL and website storage. The package contains application files, not your personal roster. No build command or package installation is required.
@@ -35,6 +35,8 @@ The hunter list displays each characteristic beside the hunter’s name, and the
 
 Rebuild, Improve and Fill empty slots remain separate from Craft. Maximum depth **10** remains the default. The optimizer uses the chosen real weapon and the rest of the equipment together to meet speed thresholds. It reports unmet targets when inventory is insufficient. It is a heuristic, not an exhaustive proof of the best assignment. Locks, class compatibility, priorities and achieved-speed protection remain enforced.
 
+Open **Optimize → Recommended sets → [hunter] → Equip set**. The single Equip set button is fixed above the navigation bar while reviewing that hunter. It applies only that hunter's proposed set to the saved inventory. The remaining recommendations remain available. There is no roster-wide apply or equipment-coverage action. Transfers from another hunter and removals without a replacement require confirmation; the other hunter's slot may temporarily be empty until you apply their set. Replaced equipment returns to Storage. **Undo last set** reverses the latest application. The app records ownership locally; you still equip the items manually in the game. A new calculation or unrelated data change invalidates pending recommendations.
+
 ## Retained workflows
 
 ### Craft
@@ -57,6 +59,8 @@ Redundant-stock rejection requires enough distinct, comparable, no-worse items t
 
 ### Hunters and Gear
 
+Use **Hunters → Reorder** and the up/down arrows to set a persistent manual order. **+ Add** creates a new hunter without a fixed slot limit. Use **Hunter → Edit → Delete hunter** to remove a record; its equipped items return to Storage. Unlock locked gear before deleting. On first migration, unused legacy placeholders are removed; meaningful or owned legacy records are preserved. The roster's manual order is separate from optimization priorities.
+
 Hunter profiles group key stats and target progress together. Each equipped slot has its own **Unequip** action; tap the slot to choose replacement gear. Ordinary unequipping moves the item to Storage with Undo. A locked item's removal requires confirmation and preserves its lock.
 
 Gear displays the **current hunter name or Storage** for every item. Search, slot and location filters stay on the page. Manual assignment, editing and locking remain available without running Optimize. There is no bulk unequip action.
@@ -70,6 +74,8 @@ The v1 backup format, IndexedDB key, application identity and seed data are reta
 The supplied 5.3 interpretation of legacy `baseCrit` plus an individual CRIT technique is retained. Marked legacy totals include that technique once. A fresh CRIT observation replaces the legacy value. If you manually used the unreleased 5.2 build with an unmarked, already-adjusted `baseCrit` and a CRIT override, enter the current in-game CRIT total once to resolve that older ambiguity.
 
 ## Validation and limits
+
+For 5.8, 42 automated checks passed using the supplied backup, real optimizer code, synthetic transfers and a 390×844 Chromium DOM preview with the actual app scripts and styles. Verified per-hunter application, persistent ownership in serialized state, transfer confirmation/cancellation, remaining recommendations, undo, roster order, additions beyond 30, safe deletion, and preservation of all 164 gear records and seven calibrated hunters. Direct local page navigation was blocked, so live Safari, IndexedDB persistence and service-worker deployment were not tested in this environment.
 
 For 5.7, 24 JavaScript assertions passed using simulated DOM events, a serialized storage round trip and the supplied backup. These cover immediate grade saving, both editor directions, failed observation validation, preservation of existing measurements and inventory, and recording fresh measurements. Actual browser navigation was blocked by the environment.
 

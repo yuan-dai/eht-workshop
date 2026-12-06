@@ -1,6 +1,6 @@
 'use strict';
 let data;
-const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='5.7';
+const SLOTS=['Weapon','Hat','Armor','Gloves','Shoes','Necklace','Ring','Belt'], EPS=1e-7, RELEASE='5.8';
 // Legacy app-generated IDs encode Date.now() in base 36. Do not invent a date
 // for older/manual IDs that do not contain a plausible Unix millisecond stamp.
 function savedTime(i){
@@ -33,6 +33,16 @@ function migrateState(state){
  }
  if(d.settings.defaultSecretASPD==null)d.settings.defaultSecretASPD=10;
  initializeRequirements(d);
+ if(!d.settings.dynamicRosterV58){
+  const owned=new Set(d.items.map(i=>i.owner).filter(Boolean));
+  d.hunters=d.hunters.filter(h=>{
+   const named=!!String(h.name||'').trim(),saved=owned.has(h.id)||!!h.calibration||!!h.speedCalibration||!!String(h.notes||'').trim();
+   if(h.status==='Empty'){if(!named&&!saved)return false;h.status='Planned';return true;}
+   return named||saved||!!(h.cls||h.evolution||h.profile||h.skill)||Object.values(h.grades||{}).some(Boolean)||Object.values(h.extra||{}).some(v=>Number(v)!==0);
+  });
+  d.settings.dynamicRosterV58=true;
+ }
+
  const checks=Object.fromEntries(Object.entries(state.checks||{}).filter(([k,v])=>typeof v==='boolean'&&!k.split('|').includes('DR')));
  return {data:d,checks,removedDemo:before-d.items.length,removedRolls};
 }

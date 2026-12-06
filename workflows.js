@@ -162,12 +162,12 @@ function renderPicker(){
 }
 
 function huntersView(){
-  const count=data.hunters.filter(h=>h.status!=='Empty').length;
-  return heading('Hunters',count+' in roster',button('+ Add','addHunter','small plain'))+
-    `<div class="row"><input id="hunterQuery" type="search" placeholder="Find hunter" aria-label="Find hunter" value="${e(hQuery)}">${button('Calibrate','calibrate','small')}</div><div class="card tight" id="hunterList">${hunterList()||'<div class="empty">Add your first hunter.</div>'}</div>`+
-    button(showEmpty?'Hide empty slots':'Show empty slots','toggleEmpty','plain');
+ const count=data.hunters.length;
+ return heading('Hunters',count+' in roster',button('+ Add','addHunter','small plain'))+
+ (reordering?`<div class="row between"><small>Move hunters up or down</small>${button('Done','reorderHunters','small plain')}</div>`:
+ `<div class="row"><input id="hunterQuery" type="search" placeholder="Find hunter" aria-label="Find hunter" value="${e(hQuery)}">${button('Calibrate','calibrate','small')}</div>${count>1?`<div class="row between roster-tools"><small>Manual order</small>${button('Reorder','reorderHunters','plain small')}</div>`:''}`)+
+ `<div class="card tight" id="hunterList">${hunterList()||'<div class="empty">Add your first hunter.</div>'}</div>`;
 }
-
 function hunterEquipment(h,m){
   return SLOTS.map(slot=>{
     const assigned=m.items.filter(i=>i.slot===slot),target='hunterSlot:'+encodeURIComponent(h.id)+':'+slot;
@@ -198,27 +198,22 @@ function optimizeView(){
   const cs=contexts(),items=validItems(),stage=allocationStage(),disabled=worker?'disabled':'';
   return heading('Optimize',`${cs.length} hunters · ${items.length} items`)+
     card(`<label class="field"><span>Progression</span>${choices(STAGES.map(s=>({value:s.value,label:({boost:'Boost / B30',prepare:'Prepare for Chaos',chaos:'Chaos',balanced:'Balanced'})[s.value]})),stage,'Progression',`id="stage" ${disabled}`)}</label><label class="field"><span>Mode</span>${choices(OPT_MODES,runMode,'Assignment mode',`data-key="mode" ${disabled}`)}</label><small id="modeHint">${e(OPT_HINTS[runMode])}</small><details><summary id="depthSummary">Search · ${e(depthLabel(runDepth))}</summary><label class="field"><span>Depth</span>${choices([{value:2,label:'Quick · 2'},{value:5,label:'Thorough · 5'},{value:10,label:'Maximum · 10'}],runDepth,'Search depth',`data-key="depth" ${disabled}`)}</label></details><div id="runStatus">${runText?`<small>${e(runText)}</small>`:''}</div>${worker?`<progress id="progress" max="1" value="${runFraction}"></progress>${button('Stop & review','stop','full')}`:button('Find best setup','run','primary full')}`)+
-    (plan?planSummary():undo?card(button('Undo last setup','undo','full')):'')+
-    card(link('Hunter priorities','1 = highest','priorities'),'tight')+
-    card(`<details><summary>Equipment coverage</summary><div class="grid3"><div class="metric"><small>Equipped</small><b>${items.filter(i=>i.owner).length}</b></div><div class="metric"><small>Storage</small><b>${items.filter(i=>!i.owner).length}</b></div><div class="metric"><small>Locked</small><b>${items.filter(i=>i.locked).length}</b></div></div></details>`);
+    (plan?planSummary():'')+(undo?button('Undo last set','undo','plain full'):'')+
+    card(link('Hunter priorities','1 = highest','priorities'),'tight');
 }
 
 function planSummary(){
-  const checked=checkPlan(plan),moves=plan.changes.length,unmet=checked?checked.rows.reduce((sum,r)=>sum+r.after.requiredCount-r.after.metCount,0):0;
-  return card(`<div class="row between"><h2>${moves?'Setup ready':'No improvement found'}</h2>${moves?`<strong>${moves} moves</strong>`:''}</div>${moves?`<small>${checked?checked.rows.length:0} hunters${unmet?' · '+unmet+' unmet target'+(unmet===1?'':'s'):''}</small>${button('Review setup','review','primary full')}`:''}`);
+ const checked=checkPlan(plan);
+ if(!checked)return card('<h2>Plan expired</h2><small>Run Optimize again.</small>');
+ if(!plan.changes.length)return card('<h2>No improvement found</h2>');
+ return `<div class="row between"><h2>Recommended sets</h2><small>${checked.rows.length} hunters</small></div>`+
+ card(checked.rows.sort((a,b)=>b.after.teamPriority-a.after.teamPriority).map(r=>link(r.h.name||'Hunter',`${r.before.metCount} → ${r.after.metCount} targets · ${SLOTS.length-r.after.empty.length}/8 gear`,'reviewHunter:'+r.h.id)).join(''),'tight');
 }
-
-function reviewView(){
-  const checked=checkPlan(plan);
-  if(!checked||!plan.changes.length)return heading('No pending setup')+button('Back','back','primary');
-  return heading('Review setup',`${plan.changes.length} moves`)+
-    card(checked.rows.sort((a,b)=>b.after.teamPriority-a.after.teamPriority).map(r=>link(r.h.name||r.h.id,`${r.before.metCount} → ${r.after.metCount} targets · ${SLOTS.length-r.before.empty.length} → ${SLOTS.length-r.after.empty.length} gear`,'reviewHunter:'+r.h.id)).join(''),'tight')+
-    `<small>Apply here, then match the equipment in-game.</small><div class="footer">${button('Apply setup','apply','primary')}</div>`;
-}
+function reviewView(){return heading('Recommended sets')+planSummary();}
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.7</small>';
+    '<small>EHT Workshop 5.8</small>';
 }
 
 function buffsView(){
