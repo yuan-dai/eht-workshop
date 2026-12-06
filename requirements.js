@@ -5,12 +5,24 @@ const BONUS_STATS=['CRIT','EVA','CD','ATK','DEF','HP',...RACES,'ASPD'];
 const BONUS_DEFAULTS={secret:{CRIT:10,EVA:10,HP:15,ATK:15,DEF:15},guild:{CRIT:5,HP:15,ATK:15,DEF:15},index:{}};
 function initBonuses(d){const b=d.settings.permanentBonuses;d.settings.permanentBonuses=Object.fromEntries(Object.entries(BONUS_DEFAULTS).map(([pool,defaults])=>[pool,Object.fromEntries(BONUS_STATS.filter(k=>k!=='ASPD'||pool==='index').map(k=>[k,Number.isFinite(b?.[pool]?.[k])?b[pool][k]:Number(defaults[k]||0)]))]));}
 function sharedBonus(k){const b=data.settings.permanentBonuses||{};return n(b.secret?.[k])+n(b.guild?.[k])+n(b.index?.[k]);}
-function permanentBonus(h,k){if(k==='CRIT'||k==='EVA'){if(Number.isFinite(h.calibration?.[k]))return sharedBonus(k)+h.calibration[k];if(k==='CRIT'&&Number.isFinite(h.baseCrit))return h.baseCrit;}return sharedBonus(k);}
+// CRIT and EVA techniques are trained per hunter. Missing overrides retain the
+// existing shared defaults; loading an older backup does not alter its totals.
+function techniqueBonus(h,k){if(k==='ASPD')return n(h.secret);return ['CRIT','EVA'].includes(k)&&Number.isFinite(h.techniques?.[k])?h.techniques[k]:n(data.settings.permanentBonuses?.secret?.[k]);}
+function hunterBonuses(h,k){const b=data.settings.permanentBonuses||{};return techniqueBonus(h,k)+n(b.guild?.[k])+n(b.index?.[k]);}
+function permanentBonus(h,k){
+ if(k==='CRIT'||k==='EVA'){
+  if(Number.isFinite(h.calibration?.[k]))return hunterBonuses(h,k)+h.calibration[k];
+  // Unmarked legacy totals retain the supplied v5.3 interpretation. A v5.4
+  // technique edit stores its effective absolute total and marks it once.
+  if(k==='CRIT'&&Number.isFinite(h.baseCrit))return h.baseCrit+(h.baseCritIncludesTechnique===true?0:techniqueBonus(h,k)-n(data.settings.permanentBonuses?.secret?.[k]));
+ }
+ return hunterBonuses(h,k);
+}
 function gearPool(k,v){const cap=n(option(k).cap);return cap>0?Math.min(cap,v):v;}
 function finalStat(h,k,pool){return permanentBonus(h,k)+gearPool(k,n(pool[k]));}
-function calibrationResult(h,k,observed,mode,items){if(!['CRIT','EVA'].includes(k)||observed===null||observed===''||!Number.isFinite(Number(observed))||Number(observed)<0||Number(observed)>100)return {error:'Enter a displayed percentage from 0 to 100.'};const raw=(mode==='bare'?0:n(h.extra?.[k]))+(mode==='equipped'?items.reduce((s,i)=>s+n(aggregate(i)[k]),0):0),effective=gearPool(k,raw),global=sharedBonus(k),residual=Number(observed)-effective-global;if(residual<-EPS)return {error:k+': observed value is below recorded bonuses. Check Index, runes, gear and snapshot mode.'};return {value:Math.max(0,residual),effective,global,observed:Number(observed),mode};}
+function calibrationResult(h,k,observed,currentItems,legacyItems){if(!['CRIT','EVA'].includes(k)||observed===null||observed===''||!Number.isFinite(Number(observed))||Number(observed)<0||Number(observed)>100)return {error:'Enter an in-game percentage from 0 to 100.'};const items=Array.isArray(currentItems)?currentItems:legacyItems||[],raw=n(h.extra?.[k])+items.reduce((s,i)=>s+n(aggregate(i)[k]),0),effective=gearPool(k,raw),global=hunterBonuses(h,k),residual=Number(observed)-effective-global;if(residual<-EPS)return {error:k+': this total is below the equipped gear, runes and bonuses. Check those values.'};return {value:Math.max(0,residual),effective,global,technique:techniqueBonus(h,k),observed:Number(observed),mode:'equipped'};}
 const RULE_MODES=['Required 1','Required 2','Required 3','Required 4','High priority','Maximize','Ignore'];
-const BASE_OBJECTIVE_LABELS=['Core rank 1 progress','Rank 1 completion / progress','Core rank 2 progress','Rank 2 completion / progress','Core rank 3 progress','Rank 3 completion / progress','Core rank 4 progress','Rank 4 completion / progress','Shared supporting-stat progress','Estimated combat output','Weighted stat value','Avoid wasted capped and racial rolls'];
+const BASE_OBJECTIVE_LABELS=['Core rank 1 progress','Rank 1 completion / progress','Core rank 2 progress','Rank 2 completion / progress','Core rank 3 progress','Rank 3 completion / progress','Core rank 4 progress','Rank 4 completion / progress','Shared supporting-stat progress','Estimated combat output','Weighted stat value','Avoid wasted capped and racial stats'];
 const STAGES=[{value:'boost',label:'Boost → B30 · Inquisitor carries',hint:'Finish the Inquisitor farming carries before investing shared gear in the Chaos team.'},{value:'prepare',label:'Prepare for Chaos · tank first',hint:'Build the main Chaos Dark Lord first, then Conjurors; retain Boost farmers as a third priority.'},{value:'chaos',label:'Chaos farming · tank + Conjurors',hint:'Prioritize the Chaos tank, then specialized Conjurors. Boost farmers, boss and arena units use lower-priority gear.'},{value:'balanced',label:'Balanced · all hunters',hint:'Use template and hunter weights without strict allocation tiers (legacy distribution).'}];
 const TIER_COUNT=5, BAND=BASE_OBJECTIVE_LABELS.length, OD=TIER_COUNT*BAND, ZERO=()=>Array(OD).fill(0), quant=x=>Math.round(Math.max(-1e8,Math.min(1e8,Number.isFinite(x)?x:0))*10000);
 const vdiff=(a,b)=>a.map((x,j)=>x-b[j]), vadd=(a,b)=>a.map((x,j)=>x+b[j]);

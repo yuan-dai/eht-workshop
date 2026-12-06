@@ -1,46 +1,103 @@
-# EHT Workshop 5.1 — Equipment & calibration update
+# EHT Workshop 5.4
 
-A targeted update to the v5.0 mobile-first interface. The original v1 backup format, IndexedDB key, app identity, seed data, build templates, combat formulas, and optimizer algorithm are unchanged. This ZIP contains app files only; your personal roster and gear are stored on your device, not in the ZIP.
+An iPhone-first update built from the recovered 5.2 design source, with the 5.3 workflow and data-compatibility fixes carried forward.
 
-## Install over v5.0
+## Install
 
-1. In the existing app, open Settings → Backup & restore → Export backup. Save the JSON backup somewhere safe.
-2. Extract this ZIP. Upload **all 13 files** into the root of the same GitHub Pages repository, replacing matching filenames. Keep the repository and published app URL unchanged.
-3. Open the app online. Check that the header reads **5.1**. The updated service worker may require reopening the app again after it installs. Do not uninstall the app or clear website storage.
-4. Verify the hunter and equipment counts. Only import the exported backup if necessary: importing replaces local data.
+1. In your existing app, export a backup from **Settings → Backup & restore**.
+2. Extract this ZIP and upload **all 16 files** to the root of the **same GitHub Pages repository**, replacing matching files. The new modules `calibration.js`, `triage.js` and `workflows.js` must be included.
+3. Open the existing app URL online. After the update installs, close and reopen if necessary. The header should show **5.4**.
+4. Your existing hunters, inventory and settings should load from the same device storage. Restore your backup only if needed: importing replaces local data.
+
+Keep the existing published URL and website data. This package contains the application, not a copy of your personal roster. All app assets are included; no build command or package installation is required.
 
 ## What changed
 
-### Equipment workflow
+### Craft
 
-- Hunters → select a hunter → Equipment → tap any slot (occupied or empty). The slot picker retains the hunter context and provides a Back button. Tap the current item for its details, or choose another compatible item directly from storage. The source selector can also show gear equipped to other hunters. Changing assignments returns replaced equipment to storage, and transfers require confirmation. Compatible weapon classes are enforced.
-- To unequip one item, open its slot or gear details and choose **Unequip to storage**. The item and recorded rolls remain in inventory.
-- To remove all assignments, open **Gear → Manage equipped gear → Unequip all**. The same screen can be opened for one hunter through **Equipment → Manage**. Locked items are excluded by default; explicitly select **Include locked equipment** to move them too. The items retain their lock status. An immediate Undo action is available until the notification expires or the data changes.
-- The gear-detail assignment picker also supports planned hunters independently of the optimizer. To manually move or replace a locked item individually, unlock it first.
+Craft opens directly to equipment entry. **Guide** is a secondary header action; its filters no longer change an unfinished item. Equipment type and tier sit together. Weapon class appears when needed; a custom weapon base is visible when required or already entered. Name, upgrades and other optional details stay collapsed.
+
+The result is one short, color-coded line:
+
+| Result | Meaning |
+| --- | --- |
+| Green: **Soriks upgrade** | A useful single-slot improvement on a comparable recorded basis. |
+| Green: **Soriks potential** | Promising, but quality or an unknown value prevents a confirmed comparison. |
+| Green: **Soriks spare** | Useful stats for that hunter, including combinations that may need other equipment changes. |
+| Red: **Dismantle** | Redundant comparable stock, or no modeled use under the conservative conditions below. |
+| Amber: **Review** | The recorded information cannot support a confident decision. |
+
+**Save** and **Discard** always stay in the same positions and work independently of the result. Save adds the equipment to Storage. Discard clears only the unsaved entry. Both reset stats while preserving equipment type, tier and weapon class for the next item; Undo is available. No action changes equipment inside the game.
+
+The app calls these equipment **stats**; the workflow does not imply that crafted stats can be rerolled. Detailed set optimization stays in Optimize.
+
+### Fast decisions across the roster
+
+Craft checks every nonempty hunter, including Planned hunters when the optimizer's “Include planned hunters” option is off. It names the highest-priority beneficiary when multiple hunters can use an item. A lower-priority hunter's upgrade is still retained when P1 has no use for it.
+
+The quick check compares one replacement slot per eligible hunter and caches the current roster models. It does not run the optimizer. A useful stat combination can remain a spare even if a single replacement cannot currently improve a hunter.
+
+Before rejecting redundant stock, it requires enough distinct, comparable, no-worse items to cover the entire compatible roster. An equipped item counts once. Locked items, unknown stats, special effects and equipment assigned outside that roster do not become freely available spare stock. Tier, main attribute, enhancement, sacred/improvement levels, virtue, unique properties and weapon base must match for this stock comparison.
+
+The separate “no use” rejection requires a fully understood compatible roster, no unmodeled properties, and a current same-basis item in that slot for every compatible hunter. Empty slots or different quality/base values return Review. Reductions in excess alone are not advertised as upgrades.
+
+This is a conservative screening heuristic, not proof of an optimal equipment set or a prediction of future hunters. User targets and recorded equipment determine its recommendations.
+
+### Hunters and equipment
+
+The profile groups its key stats and target progress into one overview. Each equipped slot has **Unequip** beside it; tap the slot to choose a replacement. Ordinary unequipping moves the item to Storage immediately, with Undo. A locked item's removal asks for confirmation and preserves the lock.
+
+Manual assignment remains available without running Optimize. Moving another hunter's gear asks for confirmation; replacing gear from Storage is directly reversible. Class compatibility and locked replacements remain protected.
+
+Gear shows the current **hunter name or Storage** on every item. Search, equipment and location filters stay on the page. There is no bulk unequip action. Item details expose assignment, editing and locking without an optimizer report.
+
+Routine rune edits show ASPD, CRIT, EVA and any existing nonzero extras. Other runes, speed settings and advanced combat values remain available in collapsed sections. Hunter identity editing and optional details are grouped more compactly.
 
 ### Calibration
 
-- Hunters → Calibrate stats, or select a hunter → Calibrate CRIT / EVA.
-- Enter displayed in-game CRIT/EVA percentages measured outside combat. Match the measurement state to the game. Automatic mode uses recorded gear and recorded CRIT/EVA rune bonuses to select a starting state for each hunter; override it when necessary.
-- Expand **Technique & innate grades** for each hunter to inspect and edit that hunter's Secret Technique ASPD percentage and all innate stat grades. The individual calibration screen opens these fields by default.
-- Blank observations preserve existing calibration. You may save technique/grade edits without re-entering CRIT/EVA. Bulk saves validate all entries before committing any changes. Unsaved calibration edits prompt before leaving the screen.
-- CRIT/EVA innate residuals remain measurement-based; editing a grade does not invent a CRIT/EVA contribution. ASPD grade and the per-hunter Secret Technique ASPD percentage feed the existing speed formula. Other Secret Technique bonuses are shared in Settings.
+Calibration always uses the hunter's **currently recorded equipment and runes**. Enter the current CRIT and/or EVA total displayed in-game. Blank totals preserve the saved calibration.
 
-### Optimizer
+ASPD, CRIT and EVA technique values and innate grades are shown together. Individual CRIT and EVA techniques accept 0–10%; an explicit zero is preserved. A per-hunter technique replaces the shared default once. There are no measurement-state controls or repeated technique/grade summaries. Other innate grades stay collapsed.
 
-- **Rebuild all eligible loadouts** (default): starts with participating hunters' unlocked gear removed; searches the eligible gear pool and storage. The original assignments remain a safe incumbent.
-- **Improve current loadouts**: starts from existing assignments and may swap or replace unlocked gear using both equipped and stored items.
-- **Fill empty slots only**: keeps existing assignments and uses unlocked storage gear for empty slots.
-- Locked gear and ineligible hunters remain protected. Eligibility uses the existing configured-hunter and valid-loadout rules (and the Include planned hunters setting).
-- Search effort defaults to **Maximum (10)**. You may select a faster search under Search effort. This is a heuristic search, not a guarantee of a global optimum. Review the plan before applying it; assignments are changed only in this app.
+Technique changes and observations entered together are processed together. Invalid entries prevent partial saves. A successful single-hunter save returns to the originating profile; bulk calibration stays open. Innate grade colors do not invent an unverified numerical CRIT/EVA contribution: enter a fresh game total after those innate stats change.
 
-## Other workflows preserved
+### Optimize
 
-- Craft: record gear rolls, evaluate and save, or generate filters.
-- Gear: search, filter, sort, inspect recommendations, edit and lock items.
-- Hunters: requirements, build templates, individual bonuses, calibration.
-- Settings: shared bonuses, Index JSON import, build templates, advanced calculations, backup and restore.
+Rebuild, Improve and Fill empty slots remain separate from Craft, with brief mode hints and search depth under a disclosure. Maximum depth (10) remains the default. Review the proposed assignments, apply them, then match the equipment in-game.
 
-## Verification and limitations
+The existing combat formulas and assignment-search algorithm are retained. The optimizer remains heuristic. Locked items, hunter eligibility, class compatibility and target-protection rules continue to apply.
 
-JavaScript syntax checks and direct JavaScript tests covered navigation state, manual assignment and replacement, bulk unequip and undo, locked item protection, grade/technique and observation saves, atomic validation, v1 data migration, localStorage persistence, and the optimizer worker in all three modes at depth 10. The actual Safari/iPhone UI and browser IndexedDB/service-worker upgrade were not verified in a live browser because local navigation is blocked in the test environment. Export your backup first. No new or unverified game formulas were introduced.
+### Layout
+
+The recovered design uses compact grouped rows, a consistent neutral light/dark palette, safe-area spacing and clear focus states. Normal form inputs and selects are 48px tall with 16px text; secondary targets are at least 44px. Select styling is normalized so iPhone controls line up with percentage inputs.
+
+Craft has a stable action area with feedback immediately above Save/Discard. Optional information uses disclosures. Long hunter names and gear locations wrap. Unchanged verdicts are not repeatedly announced while typing, and old confirmation messages clear when entry begins again.
+
+## Data compatibility
+
+The v1 backup format, IndexedDB key, application identity and seed data are retained. Existing profiles, targets, priorities, inventory IDs and individual techniques survive import and reload.
+
+Legacy `baseCrit` plus a per-hunter technique follows the supplied 5.3 interpretation. On a later technique edit, 5.4 records that the legacy total already includes the technique so it cannot be added twice. A fresh CRIT observation replaces that legacy value.
+
+The unreleased 5.2 build did not mark its already-adjusted legacy totals. If you manually used that build and have this uncommon combination of `baseCrit` and an individual CRIT technique, enter the current in-game CRIT total once to remove the ambiguity. Ordinary residual calibrations and v5.1 data are unaffected.
+
+## Validation
+
+68 automated checks passed across integration, calibration, v5.3 compatibility and fast triage. They cover Save/Discard independence, lower-priority and planned hunters, spare-stock counts, unknown-quality safeguards, manual assignment/Unequip/Undo, guide navigation, current-loadout calibration, explicit zero techniques, atomic validation, import/save/reload and all three real optimizer-worker modes at depth 10.
+
+A local Node benchmark with 30 hunters and 1,600 items evaluated 120 candidates at approximately **5 ms median** and **7 ms p95** after the roster snapshot was cached. These are development-machine timings, not iPhone performance measurements.
+
+Script syntax, referenced assets, service-worker asset coverage and ZIP integrity were checked. Responsive dimensions were reviewed at 320, 360, 375, 390 and 430px. **Live iPhone/Safari rendering, browser IndexedDB persistence and service-worker activation were not exercised in this environment.**
+
+## Game and design references
+
+The earlier research review is retained. These sources inform the model and editable planning targets; they do not make every community build suggestion universal.
+
+- [Official Hunter documentation](https://evilhunter.zendesk.com/hc/en-us/articles/360039882831-Hunter): equipment CRIT/EVA caps and minimum attack interval. Equipment caps are distinct from the hunter's total displayed percentages.
+- [Official Hunter Characteristics](https://evilhunter.zendesk.com/hc/en-us/articles/360039887431-Hunter-Characteristics).
+- [Official Chaos option modification](https://evilhunter.zendesk.com/hc/en-us/articles/24404869683225-How-to-use-the-Chaos-Option-Modification-function): DD is a chance of damage reduction, not the same percentage of unconditional reduction.
+- [Sasvatara progression guide, version 1.373, community mirror](https://www.scribd.com/document/937354907/Eht-Comprehensive-Guide-by-Sasvatara-1).
+- [Excision/Riddim class-build guide, community mirror](https://www.scribd.com/document/699970593/EvilHunterTycoon-full-guide).
+- [Apple layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout): hierarchy, grouping, alignment and safe areas.
+
+The EVA technique maximum of 10% follows the user's in-game correction. Existing user targets have not been overwritten by guide suggestions.
