@@ -1,4 +1,4 @@
-/* EHT Workshop 5.6 — one control system, with compact task-focused screens. */
+/* EHT Workshop 5.10 — one control system, with compact task-focused screens. */
 :root {
   color-scheme: light;
   --bg: #f2f2f7;
@@ -442,3 +442,17 @@ progress { width: 100%; accent-color: var(--accent); }
 .proposal-footer-inner{max-width:688px;margin:0 auto;display:grid;gap:5px}
 .proposal-footer-inner small{max-height:38px;overflow:auto;color:var(--warn)}
 #screen[data-route="reviewHunter"]{padding-bottom:calc(var(--nav-height) + var(--safe) + 132px)}
+
+/* Phase controls stay compact and use the shared 44px control sizing. */
+.phase-controls{display:flex;flex-direction:column;gap:10px;min-width:0}
+.phase-controls select,.phase-defaults select{width:100%;height:var(--control-height);min-height:var(--control-height)}
+.phase-hint{font-size:12px;line-height:1.4;margin-top:-2px}
+.phase-defaults .field>span{display:flex;align-items:center;gap:8px}
+.phase-defaults .field>span>small{margin-left:auto;font-size:11px}
+.hunter-build-summary{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--soft-line)}
+.hunter-build-summary>div{flex:1;min-width:0}
+.hunter-build-summary small{display:block;font-size:11px;margin-bottom:3px}
+.hunter-build-summary strong{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.hunter-build-summary .priority-badge{font-size:11px}
+
+.hunter-list-row .hunter-class-line,.roster-reorder-row .hunter-class-line{font-size:11px;opacity:.85}

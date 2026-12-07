@@ -161,9 +161,19 @@ function renderPicker(){
   wireActions(root);
 }
 
+function buildFocusLabel(p){return ({damage:'Damage',hybrid:'Hybrid',tank:'Tank'})[p?.combatFocus]||(p?.role==='Tank'?'Tank':'Damage');}
+function phaseControls(disabled=''){
+ const phase=buildPhase(),definition=phaseDefinition(phase);
+ return `<div class="phase-controls"><label class="field"><span>Build phase</span>${choices(BUILD_PHASES,phase,'Build phase',`data-build-phase ${disabled}`)}</label>${phase!=='b30'?`<label class="field"><span>Farm enemy</span>${choices(definition.enemyOptions||['Demon','Undead','Animal','Primate'],phaseEnemy(),'Farm enemy',`data-phase-enemy ${disabled}`)}</label>`:''}${definition.hint?`<small class="phase-hint">${e(definition.hint)}</small>`:''}</div>`;
+}
+function phaseDefaultsEditor(h){
+ return `<details class="phase-defaults"><summary>Phase builds</summary><div class="stack">${phaseRows(h).map(row=>`<label class="field"><span>${e(row.label)}${row.phase===buildPhase()?' · Current':''}<small>P${e(row.priority)}</small></span>${choices([{value:'__default__',label:'Auto · '+row.defaultProfileLabel},...phaseBuildChoices(h,row.phase)],row.automatic?'__default__':row.profile,'Build for '+row.label,`data-phase-profile="${e(row.phase)}" data-phase-hunter="${e(h.id)}"`)}</label>`).join('')}</div></details>`;
+}
+
 function huntersView(){
  const count=data.hunters.length;
  return heading('Hunters',count+' in roster',button('+ Add','addHunter','small plain'))+
+ card(phaseControls(worker?'disabled':''),'phase-card')+
  (reordering?`<div class="row between"><small>Move hunters up or down</small>${button('Done','reorderHunters','small plain')}</div>`:
  `<div class="row"><input id="hunterQuery" type="search" placeholder="Find hunter" aria-label="Find hunter" value="${e(hQuery)}">${button('Calibrate','calibrate','small')}</div>${count>1?`<div class="row between roster-tools"><small>Manual order</small>${button('Reorder','reorderHunters','plain small')}</div>`:''}`)+
  `<div class="card tight" id="hunterList">${hunterList()||'<div class="empty">Add your first hunter.</div>'}</div>`;
@@ -180,7 +190,7 @@ function hunterView(){
   const h=actualOwner(arg);if(!h)return heading('Hunter not found');
   const m=model(h,eqMap()[h.id]||[]),p=profile(h);
   return heading(h.name||'New hunter',[h.evolution||h.cls||'Unconfigured',h.characteristic||'Ordinary',h.status==='Planned'?'Planned':'',p?'P'+priorityRank(p.teamPriority||1):''].filter(Boolean).join(' · '),button('Edit','editHunter:'+h.id,'small plain'))+
-    card(metrics(m,h)+(characteristicSummary(h)?`<small class="characteristic-summary">${e(characteristicSummary(h))}${CHARACTERISTICS[h.characteristic]?.party?' · not applied automatically':''}</small>`:'')+`<details class="target-details"><summary>Targets <small>${m.metCount} / ${m.requiredCount}</small></summary><div class="stack">${reqs(m)||'<small>No targets set.</small>'}${statsTable(m)}</div></details><div class="grid2 profile-actions">${button('Edit targets','targets:'+h.id)}${button('Calibrate','calibrate:'+h.id)}</div>`,'hunter-overview')+
+    card(`<div class="hunter-build-summary"><div><small>${e(phaseName())}</small><strong>${e(phaseProfileLabel(p)||'Choose build')}</strong></div><span class="priority-badge">${e(buildFocusLabel(p))}</span></div>`+metrics(m,h)+(characteristicSummary(h)?`<small class="characteristic-summary">${e(characteristicSummary(h))}${CHARACTERISTICS[h.characteristic]?.party?' · not applied automatically':''}</small>`:'')+`<details class="target-details"><summary>Targets <small>${m.metCount} / ${m.requiredCount}</small></summary><div class="stack">${reqs(m)||'<small>No targets set.</small>'}${statsTable(m)}</div></details><div class="grid2 profile-actions">${button('Build & targets','targets:'+h.id)}${button('Calibrate','calibrate:'+h.id)}</div>`,'hunter-overview')+
     `<div class="row between"><h2>Equipment</h2><small>${SLOTS.length-m.empty.length} / ${SLOTS.length}</small></div>`+
     card(hunterEquipment(h,m),'tight')+
     card(link('Runes & bonuses','','bonuses:'+h.id),'tight');
@@ -195,9 +205,9 @@ function statsTable(m){
 }
 
 function optimizeView(){
-  const cs=contexts(),items=validItems(),stage=allocationStage(),disabled=worker?'disabled':'';
+  const cs=contexts(),items=validItems(),disabled=worker?'disabled':'';
   return heading('Optimize',`${cs.length} hunters · ${items.length} items`)+
-    card(`<label class="field"><span>Progression</span>${choices(STAGES.map(s=>({value:s.value,label:({boost:'Boost / B30',prepare:'Prepare for Chaos',chaos:'Chaos',balanced:'Balanced'})[s.value]})),stage,'Progression',`id="stage" ${disabled}`)}</label><label class="field"><span>Mode</span>${choices(OPT_MODES,runMode,'Assignment mode',`data-key="mode" ${disabled}`)}</label><small id="modeHint">${e(OPT_HINTS[runMode])}</small><details><summary id="depthSummary">Search · ${e(depthLabel(runDepth))}</summary><label class="field"><span>Depth</span>${choices([{value:2,label:'Quick · 2'},{value:5,label:'Thorough · 5'},{value:10,label:'Maximum · 10'}],runDepth,'Search depth',`data-key="depth" ${disabled}`)}</label></details><div id="runStatus">${runText?`<small>${e(runText)}</small>`:''}</div>${worker?`<progress id="progress" max="1" value="${runFraction}"></progress>${button('Stop & review','stop','full')}`:button('Find best setup','run','primary full')}`)+
+    card(`${phaseControls(disabled)}<label class="field"><span>Mode</span>${choices(OPT_MODES,runMode,'Assignment mode',`data-key="mode" ${disabled}`)}</label><small id="modeHint">${e(OPT_HINTS[runMode])}</small><details><summary id="depthSummary">Search · ${e(depthLabel(runDepth))}</summary><label class="field"><span>Depth</span>${choices([{value:2,label:'Quick · 2'},{value:5,label:'Thorough · 5'},{value:10,label:'Maximum · 10'}],runDepth,'Search depth',`data-key="depth" ${disabled}`)}</label></details><div id="runStatus">${runText?`<small>${e(runText)}</small>`:''}</div>${worker?`<progress id="progress" max="1" value="${runFraction}"></progress>${button('Stop & review','stop','full')}`:button('Find best setup','run','primary full')}`)+
     (plan?planSummary():'')+(undo?button('Undo last set','undo','plain full'):'')+
     card(link('Hunter priorities','1 = highest','priorities'),'tight');
 }
@@ -213,7 +223,7 @@ function reviewView(){return heading('Recommended sets')+planSummary();}
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.8</small>';
+    '<small>EHT Workshop 5.10</small>';
 }
 
 function buffsView(){
@@ -225,12 +235,12 @@ function buffsView(){
 }
 
 function buildEditor(p,h){
-  const isHunter=!!h,rank=priorityRank(p.teamPriority||1);
+  const isHunter=!!h,rank=priorityRank(p.teamPriority||1),focus=p.combatFocus||(p.role==='Tank'?'tank':'damage');
   const stats=statNames().filter(k=>k!=='ASPD'),common=stats.filter(k=>['CRIT','EVA'].includes(k)||n(p.goals[k])>0),other=stats.filter(k=>!common.includes(k));
   const goal=k=>field(k+' %','goal:'+k,p.goals[k]||0,null,'number');
   const stage=h?.overrides?.stagePriorities?.[allocationStage()];
-  return card(`${isHunter?field('Build','template',h.profile,data.profiles.filter(x=>x.cls==='Any'||x.cls===h.cls||x.id===h.profile).map(x=>x.id)):field('Stage','stage',p.stage)}<div class="grid2">${field('Role','role',p.role,['DPS','Tank'])}${field('Enemy','race',p.race,['Neutral',...RACES])}</div>`)+
-    card(`<h2>Targets</h2>${field(h?.cls==='Berserker'||p.cls==='Berserker'?'Before Fury · s':'Attack interval · s','interval',h?.cls==='Berserker'?p.interval*beforeFuryFactor(h):p.cls==='Berserker'?p.interval*4:p.interval,null,'number')}<small>Percentages below are gear + runes.</small><div class="grid2">${common.map(goal).join('')}</div>${other.length?`<details><summary>Other targets</summary><div class="grid2">${other.map(goal).join('')}</div></details>`:''}`)+
+  return card(`${isHunter?field('Build · '+phaseName(),'template',h.profile,phaseBuildChoices(h)):field('Phase','stage',p.stage)}<div class="grid2">${field('Focus','combatFocus',focus,[{value:'damage',label:'Damage'},{value:'hybrid',label:'Hybrid'},{value:'tank',label:'Tank'}])}${field('Enemy','race',p.race,['Neutral',...RACES])}</div>${isHunter?phaseDefaultsEditor(h):''}`)+
+    card(`<h2>Targets</h2>${field(h?.cls==='Berserker'||p.cls==='Berserker'?'Before Fury · s':'Attack interval · s','interval',h?.cls==='Berserker'?p.interval*beforeFuryFactor(h):p.cls==='Berserker'?p.interval*4:p.interval,null,'number')}<small>Gear + runes</small><div class="grid2">${common.map(goal).join('')}</div>${other.length?`<details><summary>Other targets</summary><div class="grid2">${other.map(goal).join('')}</div></details>`:''}`)+
     card(`<h2>Effect</h2><div class="grid2">${field('Preferred','preferred',h?.preferred||p.preferred,['None',...effectNames()])}${field('Importance','priority',h?.priority||p.priority,['Ignore','Optional','Preferred','Required'])}</div><details><summary>Effect options</summary>${field('Alternative','alternative',h?.alternative||p.alternative,['None',...effectNames()])}<div class="grid2">${field('Slot','effectSlot',h?.effectSlot||p.effectSlot,['Any',...SLOTS])}${field('Minimum %','minProc',h?.minProc??p.minProc,null,'number')}${field('Rank','effectRank',p.effectRank,[1,2,3,4])}</div><label class="check"><input type="checkbox" data-key="avoid" ${p.avoid?'checked':''}>Avoid Taunt / Stun</label></details>`)+
-    card(`<details><summary>Priorities & weights</summary><div class="stack">${isHunter?field('Hunter priority','stageRank',stage!=null&&stage!=='auto'?priorityRank(stage):'auto',[{value:'auto',label:'Auto · '+rank},...Array.from({length:5},(_,j)=>({value:j+1,label:String(j+1)}))]):field('Balanced priority','teamRank',rank,['1','2','3','4','5'])}${field('Progress policy','shortage',p.shortage||'Balanced progress',['Balanced progress','Strict progress','Combat output'])}${field('Racial focus','focus',p.focus,null,'number')}${statNames().map(k=>`<div class="rule"><strong>${e(k)}</strong><div class="grid2">${field('Priority','rule:'+k,statRule(p,k).mode,RULE_MODES)}${field('Weight','weight:'+k,p.rules?.[k]?.weight??null,null,'number')}</div></div>`).join('')}${isHunter?button('Reset overrides','resetOverrides','danger full'):''}</div></details>`);
+    card(`<details><summary>Priorities & weights</summary><div class="stack">${isHunter?field('Hunter priority','stageRank',stage!=null&&stage!=='auto'?priorityRank(stage):'auto',[{value:'auto',label:'Auto · P'+rank},...Array.from({length:5},(_,j)=>({value:j+1,label:'P'+(j+1)}))]):field('Priority','teamRank',rank,['1','2','3','4','5'])}${field('Target policy','shortage',p.shortage||'Balanced progress',[{value:'Balanced progress',label:'Combat value'},{value:'Strict progress',label:'Strict targets'},{value:'Combat output',label:'Combat output'}])}${focus==='hybrid'?field('Damage share · 0–1','damageShare',p.damageShare??0.5,null,'number'):''}${field('Racial focus','focus',p.focus,null,'number')}${statNames().map(k=>`<div class="rule"><strong>${e(k)}</strong><div class="grid2">${field('Priority','rule:'+k,statRule(p,k).mode,RULE_MODES)}${field('Weight','weight:'+k,p.rules?.[k]?.weight??null,null,'number')}</div></div>`).join('')}${isHunter?button('Reset this phase','resetOverrides','danger full'):''}</div></details>`);
 }
