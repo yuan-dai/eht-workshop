@@ -1,6 +1,6 @@
 # Build phases and shared profiles
 
-Research checked 6 December 2026. These presets combine official mechanics, community experience and editable planner preferences.
+Phase research checked 6 December 2026; survival mechanics reviewed 8 December 2026 for v5.11. These presets combine official mechanics, community experience and editable planner preferences. See MODEL_NOTES.md for the current mathematical review.
 
 ## Phase and role
 
@@ -23,12 +23,12 @@ P1 is highest. These are allocation preferences, not game rules. Customize a hun
 | Profile | Main priorities | Damage / survival preference |
 |---|---|---|
 | Inquisitor B30 | .25 interval; offense plus useful DEF/HP/EVA/DD | 50 / 50 |
-| Chaos Dark Lord | Cast Evasion/Dodge; .25 interval; gear EVA40, DD100, DEF/HP | 0 / 100 |
+| Chaos Dark Lord | Cast Evasion/Dodge; .25 interval; DEF/HP with soft EVA40 and DD100 goals | 0 / 100 |
 | Protected Conjuror | Required damage effect; .25 interval; CRIT, matching racial damage, ATK/CD | 100 / 0 |
 | Boss Archer/Sword Saint | .25 interval; Boss damage, ATK/CRIT/CD | 100 / 0 |
 | Barbarian dungeon | Attack speed, survival and some damage | 25 / 75 |
 | Guardian | Support cadence, DEF/HP/EVA/DD | 0 / 100 |
-| Arena damage | Primate offense and useful survival | 70 / 30 |
+| Arena damage | Primate offense; HP-led survival | 70 / 30 |
 | Illusionist control | Damage/control and survival | 50 / 50 |
 | Minstrel support | Support uptime and matching encounter damage | 35 / 65 |
 | Neutral Scout | General offensive stats | 100 / 0 |
@@ -37,9 +37,9 @@ P1 is highest. These are allocation preferences, not game rules. Customize a hun
 
 The percentages are planner preferences, not measured class constants. Early Guardian and dedicated arena tanks use an editable .45 functional interval; the late Guardian aims for .25. These are targets, not separate caps.
 
-Relative damage and survival are combined geometrically. DEF has a default utility weight of 1.5, HP 1.0; this emphasizes DEF without claiming a known mitigation formula. Lifesteal contributes a small capped preference. Tank cadence rewards partial progress toward the selected interval without treating ATK/CD as tanking value.
+Relative damage and survival are combined geometrically. PvE uses default DEF utility weight 1.5 and HP 1.0; PvP uses DEF 0.75 and HP 1.5. These are planning preferences, not measured mitigation. Chance-based survival uses a 0.30 risk preference, retaining full value for guaranteed DD reduction without a jump at 100% chance. Lifesteal contributes a small preference up to the selected total target, after shared pet and rune bonuses. Tank cadence rewards partial progress toward the selected interval without treating ATK/CD as tanking value.
 
-Required effects and completed functional targets take precedence. Other soft target progress competes through combat utility, so a tiny CRIT improvement need not beat a full useful DEF line.
+Required effects and completed functional attack-speed targets take precedence. Stock EVA/DD goals compete through combat utility, so completing a cap cannot automatically beat a substantial DEF/HP gain. Other soft targets follow the same principle: a tiny CRIT improvement need not beat a full useful DEF line. Explicit custom constraints and Strict target policies remain available.
 
 ## Caps and enemy choice
 
@@ -57,6 +57,6 @@ Keep recorded skills. Sniping and control can affect Chaos formation. Blank Dark
 
 Abyss is an editable direction. [Farming reports](https://www.reddit.com/r/EvilHunterTycoon/comments/1wzkum8/farm_in_abyss_1_or_chaos_30/) show that kill rate and desired drops can make Chaos preferable after Abyss is reachable.
 
-DEF is a survival-index approximation, not measured effective HP. The app does not simulate every unique, full skill rotation, pets, enemy attacks or actual main-stat quality differences. [Sorcerer Paragons](https://evilhunter.zendesk.com/hc/en-us/articles/40579196882841-Sorcerer-Paragon-Class-Skill-Tree) and [Hellfire Tempering](https://evilhunter.zendesk.com/hc/en-us/articles/62990333441049-Hellfire-Tempering-Option-Table) can change skill damage, defenses and cooldowns. Phase selection assumes none of these unrecorded effects.
+DEF is a survival-index approximation, not measured effective HP. The app includes the configured shared Vampire Bat lifesteal bonus, but does not simulate pet healing interactions, every unique, full skill rotations, enemy attacks or actual main-stat quality differences. [Sorcerer Paragons](https://evilhunter.zendesk.com/hc/en-us/articles/40579196882841-Sorcerer-Paragon-Class-Skill-Tree) and [Hellfire Tempering](https://evilhunter.zendesk.com/hc/en-us/articles/62990333441049-Hellfire-Tempering-Option-Table) can change skill damage, defenses and cooldowns. Phase selection assumes none of these unrecorded effects.
 
 The separately supplied roster research contains individual assignments and the complete source ledger.

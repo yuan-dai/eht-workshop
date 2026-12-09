@@ -143,14 +143,14 @@ function reviewHunterView(){
  const r=checkPlan(plan)?.rows.find(x=>x.h.id===arg);
  if(!r)return heading('No pending changes')+button('Back','back','primary');
  const set=prepareHunterSet(r.h.id),donors=set?[...new Set(set.transfers.map(x=>who(x.from)))]:[];
- const stats=[['Attack interval',r.before.planningWithoutWeapon?'—':interval(r.before),r.after.planningWithoutWeapon?'Needs weapon':interval(r.after)],['Total CRIT',pct(r.before.final.CRIT),pct(r.after.final.CRIT)],['Total EVA',pct(r.before.final.EVA),pct(r.after.final.EVA)],['Damage index',r.before.output==null?'—':f(r.before.output)+'×',r.after.output==null?'—':f(r.after.output)+'×'],['Survival index (est.)',f(r.before.ehpProxy)+'×',f(r.after.ehpProxy)+'×'],['Required targets',`${r.before.metCount}/${r.before.requiredCount}`,`${r.after.metCount}/${r.after.requiredCount}`]];
+ const stats=[['Attack interval',r.before.planningWithoutWeapon?'—':interval(r.before),r.after.planningWithoutWeapon?'Needs weapon':interval(r.after)],['Total CRIT',pct(r.before.final.CRIT),pct(r.after.final.CRIT)],['Total EVA',pct(r.before.final.EVA),pct(r.after.final.EVA)],...(r.after.damageShare>0?[['Damage index',r.before.output==null?'—':f(r.before.output)+'×',r.after.output==null?'—':f(r.after.output)+'×']]:[]),...(r.after.survivalShare>0?[['Survival score',f(r.before.survivalUtility)+'×',f(r.after.survivalUtility)+'×']]:[]),['Required targets',`${r.before.metCount}/${r.before.requiredCount}`,`${r.after.metCount}/${r.after.requiredCount}`]];
  return heading(r.h.name||'Hunter','Proposed equipment')+
  card(`<h2>Before → after</h2>${stats.map(([k,a,b])=>`<div class="statrow"><span>${e(k)}</span><span>${e(a)}</span><b style="text-align:right">${e(b)}</b></div>`).join('')}${reqs(r.after)}`)+
  card(SLOTS.map(s=>{let a=r.before.items.find(i=>i.slot===s),b=r.after.items.find(i=>i.slot===s);if(a?.id===b?.id)return '';return `<div class="proposal-slot"><h3>${e(s)}</h3>${a?`<small>Current · ${e(gearTitle(a))}</small>${chips(a)}`:'<small>Empty slot</small>'}<strong>${b?e(gearTitle(b)):'Return to Storage'}</strong>${b?chips(b)+`<small>From ${e(who(data.items.find(i=>i.id===b.id)?.owner))} · ${e(dateLabel(b))}</small>`:''}</div>`}).join(''),'proposal-card')+
  (set?`<div class="proposal-footer"><div class="proposal-footer-inner">${donors.length?`<small>Transfers from ${e(donors.join(', '))}</small>`:''}${button('Equip set','equipSet:'+r.h.id,'primary full')}</div></div>`:'');
 }
 function updateProgress(){if($('progress'))$('progress').value=runFraction;if($('runStatus'))$('runStatus').textContent=runText}
-function startRun(){if(worker)return;if(!contexts().some(c=>c.m.complete))return toast('No configured hunters with valid gear.');plan=null;undo=null;checkpoint=null;runVersion=version;runText='Searching…';runFraction=0;try{worker=new Worker('worker.js?v=5.10')}catch(err){return toast('Cannot start optimizer on this browser.')}worker.onmessage=({data:m})=>{if(runVersion!==version)return;if(m.type==='progress'){runText=m.text;runFraction=m.fraction;updateProgress()}else if(m.type==='checkpoint')checkpoint=m;else if(m.type==='done'){finishRun(m)}else if(m.type==='error'){worker?.terminate();worker=null;runText=m.message;if(route==='optimize')render();else toast(runText)}};worker.onerror=err=>{worker?.terminate();worker=null;runText='Search failed: '+err.message;if(route==='optimize')render();else toast(runText)};worker.postMessage({type:'optimize',data,depth:runDepth,mode:runMode});render()}
+function startRun(){if(worker)return;if(!contexts().some(c=>c.m.complete))return toast('No configured hunters with valid gear.');plan=null;undo=null;checkpoint=null;runVersion=version;runText='Searching…';runFraction=0;try{worker=new Worker('worker.js?v=5.11')}catch(err){return toast('Cannot start optimizer on this browser.')}worker.onmessage=({data:m})=>{if(runVersion!==version)return;if(m.type==='progress'){runText=m.text;runFraction=m.fraction;updateProgress()}else if(m.type==='checkpoint')checkpoint=m;else if(m.type==='done'){finishRun(m)}else if(m.type==='error'){worker?.terminate();worker=null;runText=m.message;if(route==='optimize')render();else toast(runText)}};worker.onerror=err=>{worker?.terminate();worker=null;runText='Search failed: '+err.message;if(route==='optimize')render();else toast(runText)};worker.postMessage({type:'optimize',data,depth:runDepth,mode:runMode});render()}
 function finishRun(m){worker?.terminate();worker=null;plan=m?{...m,version}:null;runText=m?'Search complete':'Search stopped';if(route==='optimize')render();else toast(runText)}
 function applyHunterSet(id){
  const set=prepareHunterSet(id);
@@ -229,8 +229,8 @@ function tuneCombatFocus(o,p,value){
  for(const k of [...damage,...survival]){
   if(!allowed(k)){o.rules[k]={...p.rules?.[k],mode:'Ignore'};o.goals[k]=0;continue;}
   if(statRule(p,k).mode!=='Ignore')continue;
-  const mode=['CRIT','EVA'].includes(k)?'Required 2':'Maximize',goal=k==='CRIT'?50:k==='EVA'?40:k==='Lifesteal'?10:0;
-  o.rules[k]={mode,weight:k==='DEF'?1.5:k==='Lifesteal'?.25:null};o.goals[k]=goal;
+  const mode=k==='CRIT'?'Required 2':'Maximize',goal=k==='CRIT'?50:k==='EVA'?40:k==='Lifesteal'?10:0;
+  o.rules[k]={mode,weight:['DEF','HP'].includes(k)?survivalDefaultWeight(k,combatContext(p)):k==='Lifesteal'?.25:null};o.goals[k]=goal;
  }
  o.coreTargets=(p.coreTargets||[]).filter(allowed);
  if(value==='tank')o.cadenceWeight=Number.isFinite(p.cadenceWeight)&&p.cadenceWeight>0?p.cadenceWeight:.25;
@@ -246,6 +246,14 @@ function updateBuild(k,v,h,p,el){
  else if(k==='interval')o.interval=Math.max(0,n(v))/(h?.cls==='Berserker'?beforeFuryFactor(h):p.cls==='Berserker'?4:1);
  else if(k==='damageShare')o.damageShare=Math.max(0,Math.min(1,n(v)));
  else if(k==='combatFocus')tuneCombatFocus(o,p,v);
+ else if(k==='combatContext'){
+  if(!['pve','pvp'].includes(v))return;
+  const previous=combatContext(p);o.combatContext=v;o.rules??={};
+  for(const stat of ['DEF','HP']){
+   const saved=p.rules?.[stat]?.weight??null;
+   if(saved===survivalDefaultWeight(stat,previous))o.rules[stat]={...p.rules?.[stat],...o.rules[stat],weight:survivalDefaultWeight(stat,v)};
+  }
+ }
  else if(k==='race'){
   o.race=v;o.rules??={};o.goals??={};
   const damaging=combatFocus(p).damageShare>0;
@@ -254,7 +262,7 @@ function updateBuild(k,v,h,p,el){
  }
  else if(h&&['preferred','alternative','priority','effectSlot','minProc'].includes(k))h[k]=k==='minProc'?n(v):v;
  else o[k]=el.type==='checkbox'?el.checked:['effectRank','focus','minProc'].includes(k)?n(v):v;
- change();if(['race','stageRank','combatFocus'].includes(k))render();
+ change();if(['race','stageRank','combatFocus','combatContext'].includes(k))render();
 }
 function wire(){
   const root=$('screen');
@@ -330,7 +338,7 @@ function wire(){
   else if(route==='buffs'||route==='advanced'){
     bind(root,(key,value,el)=>{
       const [kind,a,b]=key.split(':');
-      if(kind==='setting')data.settings[a]=el.type==='checkbox'?el.checked:a==='floor'?Math.max(.001,n(value)):n(value);
+      if(kind==='setting')data.settings[a]=el.type==='checkbox'?el.checked:a==='floor'?Math.max(.001,n(value)):a==='petLifesteal'?Math.max(0,n(value)):n(value);
       else if(kind==='base')data.settings.base[a][+b]=Math.max(0,n(value));
       else if(kind==='grade'||kind==='characteristic')data.settings[kind][a]=n(value);
       else data.settings.permanentBonuses[kind][a]=Math.max(0,n(value));

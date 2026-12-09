@@ -197,11 +197,11 @@ function hunterView(){
 }
 
 function reqs(m){
-  return (m.requirements||m.req||[]).map(r=>`<div class="req"><span>${e(r.key==='DD'?'DD chance':r.label||r.key)}</span><b class="${r.met?'good':'warn'}">${r.key==='ASPD'?(m.planningWithoutWeapon?'Needs weapon':m.interval===null?'Unknown':f(m.berserker?m.beforeFury:m.interval)+' / '+f(m.berserker?m.beforeFuryTarget:m.target)+' s'):r.key==='Effect'?(r.met?'✓':'Missing'):f(gearPool(r.key,n(m.total[r.key])))+' / '+f(n(m.goals[r.key]))+'%'}</b></div>`).join('');
+  return (m.requirements||m.req||[]).map(r=>`<div class="req"><span>${e(r.key==='DD'?'DD chance':r.label||r.key)}</span><b class="${r.met?'good':'warn'}">${r.key==='ASPD'?(m.planningWithoutWeapon?'Needs weapon':m.interval===null?'Unknown':f(m.berserker?m.beforeFury:m.interval)+' / '+f(m.berserker?m.beforeFuryTarget:m.target)+' s'):r.key==='Effect'?(r.met?'✓':'Missing'):r.key==='Lifesteal'?f(n(m.final?.Lifesteal))+' / '+f(n(m.sustainTarget))+'%':f(gearPool(r.key,n(m.total[r.key])))+' / '+f(n(m.goals[r.key]))+'%'}</b></div>`).join('');
 }
 
 function statsTable(m){
-  return `<div class="statrow muted"><span>Gear + runes</span><span>Total</span><span>Excess</span></div>${statNames().filter(k=>n(m.total[k])||n(m.goals[k])).map(k=>`<div class="statrow"><span>${e(k)}</span><span>${pct(n(m.total[k]))}</span><span class="${m.wasted[k]>EPS?'warn':''}">${pct(n(m.wasted[k]))}</span></div>`).join('')}`;
+  return `<div class="statrow muted"><span>Gear + runes</span><span>Total</span><span>Excess</span></div>${statNames().filter(k=>n(m.total[k])||n(m.goals[k])).map(k=>`<div class="statrow"><span>${e(k)}</span><span>${pct(n(m.total[k]))}</span><span class="${m.wasted[k]>EPS?'warn':''}">${pct(n(m.wasted[k]))}</span></div>`).join('')}<div class="statrow"><span>Total lifesteal</span><span>${pct(n(m.final?.Lifesteal))}</span><span class="muted">Incl. pet</span></div>`;
 }
 
 function optimizeView(){
@@ -222,8 +222,8 @@ function planSummary(){
 function reviewView(){return heading('Recommended sets')+planSummary();}
 
 function settingsView(){
-  return heading('Settings')+card(link('Shared bonuses','Index & guild','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.10</small>';
+  return heading('Settings')+card(link('Shared bonuses','Index, guild & pet','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
+    '<small>EHT Workshop 5.11</small>';
 }
 
 function buffsView(){
@@ -231,16 +231,18 @@ function buffsView(){
   return heading('Bonuses')+
     card(`<div class="row between"><h2>Costume Index</h2>${button('Import','importIndex','small plain')}</div><div class="grid2">${BONUS_STATS.map(k=>field(k+' %','index:'+k,bonuses.index[k]??0,null,'number')).join('')}</div>`)+
     card(`<h2>Guild</h2><div class="grid2">${['CRIT','EVA','HP','ATK','DEF'].map(k=>field(k+' %','guild:'+k,bonuses.guild[k],null,'number')).join('')}${field('ASPD %','setting:guild',data.settings.guild,null,'number')}</div>`)+
+    card(`<h2>Vampire Bat</h2>${field('Lifesteal %','setting:petLifesteal',data.settings.petLifesteal??10,null,'number')}`)+
     card(`<details><summary>Technique defaults</summary><div class="grid2">${['CRIT','EVA','HP','ATK','DEF'].map(k=>field(k+' %','secret:'+k,bonuses.secret[k],null,'number')).join('')}${field('ASPD %','setting:defaultSecretASPD',data.settings.defaultSecretASPD,null,'number')}</div><small>Individual CRIT/EVA values override these defaults.</small></details>`);
 }
 
 function buildEditor(p,h){
   const isHunter=!!h,rank=priorityRank(p.teamPriority||1),focus=p.combatFocus||(p.role==='Tank'?'tank':'damage');
-  const stats=statNames().filter(k=>k!=='ASPD'),common=stats.filter(k=>['CRIT','EVA'].includes(k)||n(p.goals[k])>0),other=stats.filter(k=>!common.includes(k));
+  const stats=statNames().filter(k=>k!=='ASPD'&&k!=='Lifesteal'),common=stats.filter(k=>['CRIT','EVA'].includes(k)||n(p.goals[k])>0),other=stats.filter(k=>!common.includes(k));
   const goal=k=>field(k+' %','goal:'+k,p.goals[k]||0,null,'number');
+  const showLifesteal=statRule(p,'Lifesteal').mode!=='Ignore'&&combatFocus(p).survivalShare>0;
   const stage=h?.overrides?.stagePriorities?.[allocationStage()];
   return card(`${isHunter?field('Build · '+phaseName(),'template',h.profile,phaseBuildChoices(h)):field('Phase','stage',p.stage)}<div class="grid2">${field('Focus','combatFocus',focus,[{value:'damage',label:'Damage'},{value:'hybrid',label:'Hybrid'},{value:'tank',label:'Tank'}])}${field('Enemy','race',p.race,['Neutral',...RACES])}</div>${isHunter?phaseDefaultsEditor(h):''}`)+
-    card(`<h2>Targets</h2>${field(h?.cls==='Berserker'||p.cls==='Berserker'?'Before Fury · s':'Attack interval · s','interval',h?.cls==='Berserker'?p.interval*beforeFuryFactor(h):p.cls==='Berserker'?p.interval*4:p.interval,null,'number')}<small>Gear + runes</small><div class="grid2">${common.map(goal).join('')}</div>${other.length?`<details><summary>Other targets</summary><div class="grid2">${other.map(goal).join('')}</div></details>`:''}`)+
+    card(`<h2>Targets</h2>${field(h?.cls==='Berserker'||p.cls==='Berserker'?'Before Fury · s':'Attack interval · s','interval',h?.cls==='Berserker'?p.interval*beforeFuryFactor(h):p.cls==='Berserker'?p.interval*4:p.interval,null,'number')}<small>Gear + runes</small><div class="grid2">${common.map(goal).join('')}</div>${other.length?`<details><summary>Other targets</summary><div class="grid2">${other.map(goal).join('')}</div></details>`:''}${showLifesteal?field('Total lifesteal %','goal:Lifesteal',lifestealTarget(p),null,'number'):''}`)+
     card(`<h2>Effect</h2><div class="grid2">${field('Preferred','preferred',h?.preferred||p.preferred,['None',...effectNames()])}${field('Importance','priority',h?.priority||p.priority,['Ignore','Optional','Preferred','Required'])}</div><details><summary>Effect options</summary>${field('Alternative','alternative',h?.alternative||p.alternative,['None',...effectNames()])}<div class="grid2">${field('Slot','effectSlot',h?.effectSlot||p.effectSlot,['Any',...SLOTS])}${field('Minimum %','minProc',h?.minProc??p.minProc,null,'number')}${field('Rank','effectRank',p.effectRank,[1,2,3,4])}</div><label class="check"><input type="checkbox" data-key="avoid" ${p.avoid?'checked':''}>Avoid Taunt / Stun</label></details>`)+
-    card(`<details><summary>Priorities & weights</summary><div class="stack">${isHunter?field('Hunter priority','stageRank',stage!=null&&stage!=='auto'?priorityRank(stage):'auto',[{value:'auto',label:'Auto · P'+rank},...Array.from({length:5},(_,j)=>({value:j+1,label:'P'+(j+1)}))]):field('Priority','teamRank',rank,['1','2','3','4','5'])}${field('Target policy','shortage',p.shortage||'Balanced progress',[{value:'Balanced progress',label:'Combat value'},{value:'Strict progress',label:'Strict targets'},{value:'Combat output',label:'Combat output'}])}${focus==='hybrid'?field('Damage share · 0–1','damageShare',p.damageShare??0.5,null,'number'):''}${field('Racial focus','focus',p.focus,null,'number')}${statNames().map(k=>`<div class="rule"><strong>${e(k)}</strong><div class="grid2">${field('Priority','rule:'+k,statRule(p,k).mode,RULE_MODES)}${field('Weight','weight:'+k,p.rules?.[k]?.weight??null,null,'number')}</div></div>`).join('')}${isHunter?button('Reset this phase','resetOverrides','danger full'):''}</div></details>`);
+    card(`<details><summary>Priorities & weights</summary><div class="stack">${isHunter?field('Hunter priority','stageRank',stage!=null&&stage!=='auto'?priorityRank(stage):'auto',[{value:'auto',label:'Auto · P'+rank},...Array.from({length:5},(_,j)=>({value:j+1,label:'P'+(j+1)}))]):field('Priority','teamRank',rank,['1','2','3','4','5'])}${field('Target policy','shortage',p.shortage||'Balanced progress',[{value:'Balanced progress',label:'Combat value'},{value:'Strict progress',label:'Strict targets'},{value:'Combat output',label:'Combat output'}])}${field('Defense style','combatContext',combatContext(p),[{value:'pve',label:'PvE · DEF'},{value:'pvp',label:'PvP · HP'}])}${focus==='hybrid'?field('Damage share · 0–1','damageShare',p.damageShare??0.5,null,'number'):''}${field('Racial focus','focus',p.focus,null,'number')}${statNames().map(k=>`<div class="rule"><strong>${e(k)}</strong><div class="grid2">${field('Priority','rule:'+k,statRule(p,k).mode,RULE_MODES)}${field('Weight','weight:'+k,p.rules?.[k]?.weight??null,null,'number')}</div></div>`).join('')}${isHunter?button('Reset this phase','resetOverrides','danger full'):''}</div></details>`);
 }

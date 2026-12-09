@@ -20,12 +20,15 @@ function phaseEnemy(d=data,phase=buildPhase(d)){
 }
 function phaseProfileLabel(pOrId,d=data){const p=typeof pOrId==='string'?d.profiles.find(x=>x.id===pOrId):pOrId;return p?.phasePreset&&p.buildJob==='field-damage'?(RACES.includes(p.race)?p.race+' field damage':'Field damage'):p?.label||p?.id||'Choose build';}
 
-function installPhaseProfiles(d){
+// Version 1 remains the migration baseline, so edited shared fields can be
+// distinguished from untouched defaults without replacing a user's profile.
+function phaseProfileDefaults(d,version=2){
  const keys=d.options.filter(o=>o.type==='Stat').map(o=>o.name),profiles=[];
  const add=(key,label,cls,job,focus,changes={})=>{
   const share=focus==='damage'?1:focus==='tank'?0:.5;
-  const p={id:PRESET_PREFIX+key,label,cls,buildJob:job,phasePreset:true,presetVersion:1,
+  const p={id:PRESET_PREFIX+key,label,cls,buildJob:job,phasePreset:true,presetVersion:version,
    stage:job,role:focus==='tank'?'Tank':'DPS',combatFocus:focus,damageShare:share,
+   ...(version>=2?{combatContext:job==='arena'?'pvp':'pve'}:{}),
    interval:.25,race:'Neutral',teamPriority:1,shortage:'Balanced progress',focus:0,
    goals:Object.fromEntries(keys.map(k=>[k,0])),rules:Object.fromEntries(keys.map(k=>[k,{mode:'Ignore',weight:null}])),
    preferred:'None',alternative:'None',priority:'Ignore',effectSlot:'Any',minProc:0,effectRank:1,
@@ -34,10 +37,17 @@ function installPhaseProfiles(d){
   const enable=(k,mode='Maximize',goal=0,weight=null)=>{p.goals[k]=goal;p.rules[k]={mode,weight};};
   enable('ASPD','Required 1');
   if(p.damageShare>0){enable('ATK');enable('CRIT','Required 2',50);enable('CD');if(RACES.includes(p.race))enable(p.race);}
-  if(p.damageShare<1){enable('DEF','Maximize',0,1.5);enable('HP');enable('EVA','Required 2',40);enable('DD');enable('Lifesteal','Maximize',10,.25);}
+  if(p.damageShare<1){
+   const arena=version>=2&&job==='arena';
+   enable('DEF','Maximize',0,arena?.75:1.5);enable('HP','Maximize',0,arena?1.5:null);
+   enable('EVA',version>=2?'Maximize':'Required 2',40);enable('DD');enable('Lifesteal','Maximize',10,.25);
+  }
   // The mandatory Chaos weapon effect must win before an otherwise faster
   // weapon. Partial speed still contributes to damage or functional cadence.
-  if(job==='field-tank'){enable('ASPD','Required 2');enable('DD','Required 2',100);p.coreTargets=['EVA','DD'];}
+  if(job==='field-tank'){
+   enable('ASPD','Required 2');enable('DD',version>=2?'Maximize':'Required 2',100);
+   if(version<2)p.coreTargets=['EVA','DD'];
+  }
   if(job==='field-damage'&&p.preferred==='Demonlord'&&p.priority==='Required'){enable('ASPD','Required 2');enable('CRIT','Required 3',50);}
   if(changes.statRules)for(const [k,r] of Object.entries(changes.statRules))p.rules[k]={...p.rules[k],...r};
   if(changes.statGoals)Object.assign(p.goals,changes.statGoals);
@@ -49,7 +59,7 @@ function installPhaseProfiles(d){
   notes:'Neutral farming. Attack speed, damage and defense; racial damage is unused. Keep this farm setup when preparing the Chaos team.'});
  add('darklord-field','Chaos tank','Sorcerer','field-tank','tank',{
   preferred:'Dodge',priority:'Required',effectSlot:'Weapon',minProc:1,avoid:true,
-  notes:'Cast Evasion weapon; 40% gear EVA and 100% DD chance. Maximize DEF and HP. No damage reward. DD100 means a 25% reduction proc on every eligible hit.'});
+  notes:version<2?'Cast Evasion weapon; 40% gear EVA and 100% DD chance. Maximize DEF and HP. No damage reward. DD100 means a 25% reduction proc on every eligible hit.':'Cast Evasion weapon. EVA40 and DD100 are soft goals; DEF and HP compete with them. No damage reward. DD100 means a guaranteed 25% reduction on eligible hits.'});
  for(const race of ['Demon','Undead','Animal','Primate'])add('conjuror-'+race.toLowerCase(),race+' field damage','Sorcerer','field-damage','damage',{
   race,preferred:'Demonlord',priority:'Required',effectSlot:'Weapon',minProc:1,avoid:true,
   notes:'Protected Meteor Conjuror. Match the farm enemy; offense only. No survival target. Keep control effects from disrupting the tank formation.'});
@@ -69,7 +79,7 @@ function installPhaseProfiles(d){
   notes:'Faster support/proc cadence is a planning preference. Validate survival in the selected encounter; future class skills are not assumed.'});
  add('darklord-arena','Arena tank','Sorcerer','arena','tank',{
   interval:.45,preferred:'Archangel',priority:'Preferred',effectSlot:'Weapon',
-  notes:'Dedicated PvP tank. DEF, HP, EVA and DD; offensive lines have no default reward. PvP skill and unique effects need in-game validation.'});
+  notes:version<2?'Dedicated PvP tank. DEF, HP, EVA and DD; offensive lines have no default reward. PvP skill and unique effects need in-game validation.':'PvP tank. HP has higher default utility than DEF; EVA and DD remain useful. Offensive stats have no default reward. Validate skill and unique effects in game.'});
  add('swordsaint-arena','Arena damage','Berserker','arena','hybrid',{
   damageShare:.7,race:'Primate',preferred:'Demonlord',priority:'Preferred',effectSlot:'Weapon',notes:'Damage-led PvP hybrid; Fury and weapon base are taken from the hunter.'});
  add('executor-arena','Arena damage','Paladin','arena','hybrid',{
@@ -94,8 +104,67 @@ function installPhaseProfiles(d){
   race:'Boss',confidence:'Provisional · record skills',notes:'Optional boss assignment. No unrecorded skill/Paragon bonuses are added.'});
  add('darkknight-arena','Dark Knight · arena','Dark Knight','arena','hybrid',{
   damageShare:.7,race:'Primate',confidence:'Provisional · record skills',notes:'Optional PvP assignment. Validate the recorded skill and unique equipment combination.'});
- // Add each shared preset once. Later reloads preserve edited shared templates.
- for(const p of profiles)if(!d.profiles.some(x=>x.id===p.id))d.profiles.push(p);
+ return profiles;
+}
+
+function installPhaseProfiles(d){
+ const profiles=phaseProfileDefaults(d),previous=new Map(phaseProfileDefaults(d,1).map(p=>[p.id,p]));
+ for(const next of profiles){
+  const saved=d.profiles.find(p=>p.id===next.id);
+  if(!saved){d.profiles.push(next);continue;}
+  if(!saved.phasePreset||n(saved.presetVersion)>=2)continue;
+  const old=previous.get(next.id),strict=saved.shortage==='Strict progress';
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),required=mode=>/^Required [1-4]$/.test(mode);
+  const oldCore=Array.isArray(saved.coreTargets)?saved.coreTargets:[],customCore=Array.isArray(saved.coreTargets)&&!same(saved.coreTargets,old.coreTargets);
+  // Update only individual fields that still equal their old stock values.
+  // Explicit Strict progress keeps its existing requirements and core gates.
+  // New fields are supplied only when absent; personal overrides are untouched.
+  const update=(target,before,after,path=[])=>{
+   for(const [key,value] of Object.entries(after)){
+    if(key==='presetVersion')continue;
+    const route=[...path,key];
+    if(strict&&(key==='coreTargets'||key==='notes'||route[0]==='rules'&&key==='mode'))continue;
+    if(customCore&&route[0]==='rules'&&key==='mode'&&oldCore.includes(route[1])&&required(saved.rules?.[route[1]]?.mode))continue;
+    if(!Object.prototype.hasOwnProperty.call(before,key)){
+     if(target[key]===undefined)target[key]=clone(value);
+    }else if(value&&typeof value==='object'&&!Array.isArray(value)&&before[key]&&typeof before[key]==='object'&&!Array.isArray(before[key])&&target[key]&&typeof target[key]==='object'&&!Array.isArray(target[key])){
+     update(target[key],before[key],value,route);
+    }else if(same(target[key],before[key]))target[key]=clone(value);
+   }
+  };
+  const revised=clone(saved);update(revised,old,next);
+  // A changed Required rank expresses a deliberate gate even when its core
+  // list was inherited. Retain that member without retaining untouched gates.
+  if(!strict&&same(saved.coreTargets,old.coreTargets)&&!same(saved.coreTargets,revised.coreTargets)){
+   const deliberate=oldCore.filter(k=>required(saved.rules?.[k]?.mode)&&saved.rules[k].mode!==old.rules?.[k]?.mode);
+   if(deliberate.length)revised.coreTargets=[...new Set([...(revised.coreTargets||[]),...deliberate])];
+  }
+  const changingModes=['EVA','DD'].filter(k=>saved.rules?.[k]?.mode!==revised.rules?.[k]?.mode),changingCore=!same(saved.coreTargets,revised.coreTargets);
+  const preservePersonal=entry=>{
+   if(entry?.profile!==saved.id||!entry.overrides)return;
+   const overrides=entry.overrides,personalStrict=overrides.shortage==='Strict progress';
+   for(const k of changingModes){
+    const explicitGate=Array.isArray(overrides.coreTargets)&&overrides.coreTargets.includes(k)&&required(saved.rules?.[k]?.mode);
+    if(overrides.rules?.[k]?.mode===undefined&&(personalStrict||explicitGate)){
+     overrides.rules??={};overrides.rules[k]={...overrides.rules[k],mode:saved.rules[k].mode};
+    }
+   }
+   if(changingCore&&overrides.coreTargets===undefined){
+    if(personalStrict)overrides.coreTargets=clone(saved.coreTargets);
+    else{
+     const deliberate=oldCore.filter(k=>required(overrides.rules?.[k]?.mode));
+     if(deliberate.length)overrides.coreTargets=[...new Set([...(revised.coreTargets||[]),...deliberate])];
+    }
+   }
+  };
+  // Pin only changing inherited requirements, in active and inactive phases.
+  // Explicit Ignore/Maximize modes and an explicit empty core list win.
+  for(const hunter of d.hunters||[]){
+   preservePersonal(hunter);
+   for(const entry of Object.values(hunter.phaseBuilds||{}))preservePersonal(entry);
+  }
+  Object.assign(saved,revised,{presetVersion:2});
+ }
 }
 
 function snapshotHunterBuild(h){

@@ -29,6 +29,7 @@ function migrateCharacteristics(d){
 }
 function hunterBonuses(h,k){const b=data.settings.permanentBonuses||{};return techniqueBonus(h,k)+n(b.guild?.[k])+n(b.index?.[k])+characteristicBonus(h,k);}
 function permanentBonus(h,k){
+ if(k==='Lifesteal')return hunterBonuses(h,k)+Math.max(0,n(data.settings.petLifesteal));
  if(k==='CRIT'||k==='EVA'){
   if(Number.isFinite(h.calibration?.[k]))return hunterBonuses(h,k)+h.calibration[k];
   // Unmarked legacy totals retain the supplied v5.3 interpretation. A v5.4
@@ -90,6 +91,10 @@ function initialRules(p){
 }
 function initializeRequirements(d){
  initBonuses(d);
+ // This workshop's owner reported 10% shared Vampire Bat lifesteal. It is an
+ // editable roster bonus, not a universal pet value or an equipment stat.
+ if(!Number.isFinite(d.settings.petLifesteal))d.settings.petLifesteal=10;
+ d.settings.petLifesteal=Math.max(0,d.settings.petLifesteal);
  migrateCharacteristics(d);
  // Upgrade only the stock B30 policy; preserve deliberate non-default choices and hunter overrides.
  if(!d.settings.balanceDefaultsV44){for(const p of d.profiles){if(p.id==='Inquisitor • B30 farmer'&&p.shortage==='Combat output'&&p.rules?.CRIT?.mode==='Required 2'&&p.rules?.EVA?.mode==='Required 3'){p.shortage='Balanced progress';p.rules.EVA.mode='Required 2';}}d.settings.balanceDefaultsV44=true;}
@@ -127,7 +132,24 @@ function clamp(v,a=0,b=1){return Math.min(b,Math.max(a,v))}
 // Approximation only: damage-to-DEF scaling is not publicly documented.
 // Use relative modeled DEF, not DEF as a percentage of damage prevented.
 const defenseFactor=bonus=>Math.max(.01,1+n(bonus)/100);
-const LIFESTEAL_SOFT_CAP=10, LIFESTEAL_MAX_UTILITY=.05;
+const LIFESTEAL_SOFT_CAP=10, LIFESTEAL_MAX_UTILITY=.05, SURVIVAL_CHANCE_WEIGHT=.3;
+// A risk preference, not a measured damage formula. A power mean of residual
+// hit damage discounts unreliable avoidance without a discontinuity when a
+// proc becomes guaranteed. DD at 100% always gives exactly 1 / .75.
+function chanceMitigation(chance,reduction,weight=SURVIVAL_CHANCE_WEIGHT){
+ const p=clamp(chance),q=clamp(weight,.1,1),remaining=1-clamp(reduction);
+ return Math.pow(Math.max(1e-12,1-p+p*Math.pow(remaining,1/q)),-q);
+}
+function combatContext(p){
+ if(['pve','pvp'].includes(p?.combatContext))return p.combatContext;
+ return p?.buildJob==='arena'||/\b(?:pvp|arena)\b/i.test(String(p?.stage||'')+' '+String(p?.id||''))?'pvp':'pve';
+}
+function survivalDefaultWeight(k,context='pve'){return k==='DEF'?(context==='pvp'?.75:1.5):k==='HP'?(context==='pvp'?1.5:null):null;}
+function lifestealTarget(p){return n(p?.goals?.Lifesteal)>0?n(p.goals.Lifesteal):LIFESTEAL_SOFT_CAP;}
+function lifestealGearValue(h,p,amount){
+ const target=lifestealTarget(p),base=Math.max(0,permanentBonus(h,'Lifesteal'));
+ return Math.min(target,Math.max(0,base+n(amount)))-Math.min(target,base);
+}
 // The split is an editable planning preference, not a measured class constant.
 // Explicit phase presets select it; legacy records keep their broad role intent.
 function combatFocus(p){
@@ -164,11 +186,12 @@ function objectiveModel(h,p,m){
   if(race&&k!==p?.race){if(v>0)waste+=v/Math.max(1,n(opt.ref));continue;}
   if(!combatStatUseful(p,k))continue;
   waste+=n(m.wasted?.[k])/Math.max(1,n(opt.ref));
-  const speed=k==='ASPD'&&m.target>0, known=!speed||m.interval!==null, met=speed?known&&m.interval<=m.target+EPS:g>0&&q>=g-EPS;
-  const fraction=speed?(known?Math.min(1,m.target/m.interval):g>0?clamp(q/g):0):g>0?clamp(q/g):0;
-  if(rank&&(speed||g>0))reqAdd(k,rank,met,fraction,speed?(m.berserker?'Before Fury':'Attack interval'):k,!known);
-  if(r.mode==='High priority'&&g>0)high+=r.weight*(balanced?1-(1-fraction)**2:fraction);
-  const value=k==='Lifesteal'?Math.min(LIFESTEAL_SOFT_CAP,q):q;
+  const speed=k==='ASPD'&&m.target>0,known=!speed||m.interval!==null,ls=k==='Lifesteal',target=ls?lifestealTarget(p):g,progressValue=ls?finalStat(h,k,m.total):q;
+  const met=speed?known&&m.interval<=m.target+EPS:target>0&&progressValue>=target-EPS;
+  const fraction=speed?(known?Math.min(1,m.target/m.interval):g>0?clamp(q/g):0):target>0?clamp(progressValue/target):0;
+  if(rank&&(speed||target>0))reqAdd(k,rank,met,fraction,speed?(m.berserker?'Before Fury':'Attack interval'):ls?'Total lifesteal':k,!known);
+  if(r.mode==='High priority'&&target>0)high+=r.weight*(balanced?1-(1-fraction)**2:fraction);
+  const value=ls?lifestealGearValue(h,p,q):q;
   if(g>0){const surplus=(r.mode==='Maximize'&&!cap&&k!=='ASPD')?Math.max(0,n(opt.surplus)):0;weighted+=r.weight/Math.max(.001,n(opt.ref))*(Math.min(value,g)+Math.max(0,value-g)*surplus);}else if(r.mode==='Maximize'&&k!=='ASPD'||value<0)weighted+=value*r.weight/Math.max(.001,n(opt.ref));
  }
  if(m.ef.priority==='Required'){const rank=clamp(Math.trunc(n(p?.effectRank)||1),1,4);reqAdd('Effect',rank,m.effectOk,m.effectOk?1:0,m.ef.preferred||'Required effect');}
@@ -181,18 +204,21 @@ function objectiveModel(h,p,m){
  const actualPool=k=>finalStat(h,k,m.total);
  const actualCrit=clamp(actualPool('CRIT')/100),actualMulti=Math.max(1,(h.baseCritMultiplier==null?1.5:n(h.baseCritMultiplier))+actualPool('CD')/100),actualRace=RACES.includes(p?.race)?Math.max(.01,1+actualPool(p.race)/100):1,attackScale=Math.max(.01,n(h.attackScale)||1);
  const output=m.interval!==null?Math.max(.01,1+actualPool('ATK')/100)*(1+actualCrit*(actualMulti-1))*actualRace*Math.max(.001,n(data.settings.floor))/Math.max(.001,m.interval)*attackScale:null,proxy=focus.damageShare>0?output:null;
- // Relative EHP proxy, NOT absolute in-game HP or measured damage reduction.
+ // Relative survival indices, NOT absolute HP, measured EHP or a one-hit test.
  // Equipment caps are applied to their own pools before innate/shared bonuses.
  const eva=clamp(effective('EVA')/100,0,.99),dd=clamp(effective('DD')/100),hp=Math.max(.01,1+effective('HP')/100),def=defenseFactor(effective('DEF'));
- const ehpProxy=Math.max(.01,1+actualPool('HP')/100)*defenseFactor(actualPool('DEF'))/Math.max(.001,(1-clamp(actualPool('EVA')/100,0,.99))*(1-.25*clamp(actualPool('DD')/100))*characteristicDamageTaken(h));
- // User-entered weights also affect estimated combat utility. Displayed damage
- // and survival indices remain physical estimates, independent of role weights.
+ const reliableIndex=Math.max(.01,1+actualPool('HP')/100)*defenseFactor(actualPool('DEF'))/characteristicDamageTaken(h),actualEva=clamp(actualPool('EVA')/100,0,.99),actualDD=clamp(actualPool('DD')/100);
+ const meanEhpProxy=reliableIndex/Math.max(.001,(1-actualEva)*(1-.25*actualDD));
+ const ehpProxy=reliableIndex*chanceMitigation(actualEva,1)*chanceMitigation(actualDD,.25);
+ // Weights express build preferences. DEF stays a comparison proxy: there is
+ // no invented PvP armor-bypass fraction or measured DEF-to-damage equation.
  const mult=k=>use(k)?clamp(statRule(p,k).weight/Math.max(.001,n(option(k).weight)||1),0,5):0, critFactor=1+crit*(critMulti-1), critWeight=(mult('CRIT')+mult('CD'))/Math.max(1,Number(use('CRIT'))+Number(use('CD'))), racial=RACES.includes(p?.race)?p.race:null, focused=racial?clamp(val(racial)/Math.max(1,n(m.goals[racial])||230)):0;
  const damageUtility=m.interval===null?0:Math.pow(attack,mult('ATK'))*Math.pow(Math.max(.001,critFactor),critWeight)*Math.pow(race,racial?mult(racial):0)*Math.pow(speed,mult('ASPD'))*attackScale*(1+clamp(n(p?.focus),0,2)*focused*focused);
- const survivalUtility=Math.pow(hp,mult('HP'))*Math.pow(def,mult('DEF'))/Math.max(.001,Math.pow(1-eva,mult('EVA'))*Math.pow(1-.25*dd,mult('DD'))*characteristicDamageTaken(h));
+ const survivalUtility=Math.pow(hp,mult('HP'))*Math.pow(def,mult('DEF'))*Math.pow(chanceMitigation(eva,1),mult('EVA'))*Math.pow(chanceMitigation(dd,.25),mult('DD'))/characteristicDamageTaken(h);
  // Optional sustain preference, NOT simulated healing or time-to-death.
- // 10% lifesteal adds at most 5% to the survival component at default weight.
- const sustain=focus.survivalShare>0?Math.pow(1+LIFESTEAL_MAX_UTILITY*clamp(effective('Lifesteal')/LIFESTEAL_SOFT_CAP),mult('Lifesteal')):1;
+ // Count shared pet + runes + equipment before valuing any additional line.
+ // The selected total target is a preference, never a cap on the raw stat.
+ const sustainTarget=lifestealTarget(p),sustain=focus.survivalShare>0?Math.pow(1+LIFESTEAL_MAX_UTILITY*clamp(effective('Lifesteal')/sustainTarget),mult('Lifesteal')):1;
  // Functional attack cadence preference for proc-dependent tanks. This is
  // deliberately not a claimed Dodge uptime or healing model. Stop rewarding it
  // at the selected target, and never give an unknown weapon full cadence credit.
@@ -201,7 +227,7 @@ function objectiveModel(h,p,m){
  const cadenceUtility=cadenceEnabled?(m.interval===null?0:m.interval<=m.target+EPS?1:Math.pow(clamp(m.target/Math.max(.001,m.interval)),cadenceWeight)):1;
  const combatUtility=Math.pow(Math.max(0,damageUtility),focus.damageShare)*Math.pow(survivalUtility*sustain*cadenceUtility,focus.survivalShare);
  raw[8]=balanced?0:weight*high;raw[9]=weight*combatUtility;raw[10]=weight*(weighted+m.effectScore+(balanced?high:0));raw[11]=-weight*waste;const objective=ZERO();objective.splice(priorityBand(priority),BAND,...raw.map(quant));
- return {objective,requirements:req.sort((a,b)=>a.rank-b.rank),metCount:req.filter(r=>r.met).length,requiredCount:req.length,proxy,output,ehpProxy,tankProxy:focus.survivalShare>0?ehpProxy:null,combatUtility,damageUtility,survivalUtility,sustain,cadenceUtility,combatFocus:focus.focus,damageShare:focus.damageShare,survivalShare:focus.survivalShare,teamPriority:priority,role:p?.role||'DPS',race:p?.race||'Neutral',shortage:p?.shortage||'Combat output',score:weighted+m.effectScore};
+ return {objective,requirements:req.sort((a,b)=>a.rank-b.rank),metCount:req.filter(r=>r.met).length,requiredCount:req.length,proxy,output,ehpProxy,meanEhpProxy,reliableIndex,tankProxy:focus.survivalShare>0?ehpProxy:null,combatUtility,damageUtility,survivalUtility,sustain,sustainTarget,cadenceUtility,combatContext:combatContext(p),chanceWeight:SURVIVAL_CHANCE_WEIGHT,combatFocus:focus.focus,damageShare:focus.damageShare,survivalShare:focus.survivalShare,teamPriority:priority,role:p?.role||'DPS',race:p?.race||'Neutral',shortage:p?.shortage||'Combat output',score:weighted+m.effectScore};
 }
 function modelDelta(a,b){return vdiff(a.objective,b.objective)}
 function gainLabel(x){const d=x.objectiveDelta||x.deltaVec;return d?objectiveReason(d):'Model improvement'}
