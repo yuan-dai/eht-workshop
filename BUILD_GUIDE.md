@@ -1,6 +1,6 @@
 # Build phases and shared profiles
 
-Phase research checked 6 December 2026; survival mechanics reviewed 8 December 2026 for v5.11. These presets combine official mechanics, community experience and editable planner preferences. See MODEL_NOTES.md for the current mathematical review.
+Phase research checked 6 December 2026; survival mechanics reviewed 8 December and PvE weighting revised 9 December 2026 for v5.12. These presets combine official mechanics, community experience and editable planner preferences. See MODEL_NOTES.md for the current mathematical review.
 
 ## Phase and role
 
@@ -37,7 +37,7 @@ P1 is highest. These are allocation preferences, not game rules. Customize a hun
 
 The percentages are planner preferences, not measured class constants. Early Guardian and dedicated arena tanks use an editable .45 functional interval; the late Guardian aims for .25. These are targets, not separate caps.
 
-Relative damage and survival are combined geometrically. PvE uses default DEF utility weight 1.5 and HP 1.0; PvP uses DEF 0.75 and HP 1.5. These are planning preferences, not measured mitigation. Chance-based survival uses a 0.30 risk preference, retaining full value for guaranteed DD reduction without a jump at 100% chance. Lifesteal contributes a small preference up to the selected total target, after shared pet and rune bonuses. Tank cadence rewards partial progress toward the selected interval without treating ATK/CD as tanking value.
+Relative damage and survival are combined geometrically. All PvE survival presets now use default DEF utility weight 1.5 and HP 0.25; PvP uses DEF 0.75 and HP 1.5. This lowers the value of a larger health pool when continuous damage can exceed recovery. These are planning preferences, not measured mitigation or a calculated sustain threshold. Chance-based survival uses a 0.30 risk preference, retaining full value for guaranteed DD reduction without a jump at 100% chance. Lifesteal contributes a small preference up to the selected total target, after shared pet and rune bonuses. Tank cadence rewards partial progress toward the selected interval without treating ATK/CD as tanking value.
 
 Required effects and completed functional attack-speed targets take precedence. Stock EVA/DD goals compete through combat utility, so completing a cap cannot automatically beat a substantial DEF/HP gain. Other soft targets follow the same principle: a tiny CRIT improvement need not beat a full useful DEF line. Explicit custom constraints and Strict target policies remain available.
 

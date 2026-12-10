@@ -144,7 +144,9 @@ function combatContext(p){
  if(['pve','pvp'].includes(p?.combatContext))return p.combatContext;
  return p?.buildJob==='arena'||/\b(?:pvp|arena)\b/i.test(String(p?.stage||'')+' '+String(p?.id||''))?'pvp':'pve';
 }
-function survivalDefaultWeight(k,context='pve'){return k==='DEF'?(context==='pvp'?.75:1.5):k==='HP'?(context==='pvp'?1.5:null):null;}
+// Sustained PvE uses a small HP buffer preference. This does not
+// infer healing balance, enemy damage or a DEF threshold from relative stats.
+function survivalDefaultWeight(k,context='pve'){return k==='DEF'?(context==='pvp'?.75:1.5):k==='HP'?(context==='pvp'?1.5:.25):null;}
 function lifestealTarget(p){return n(p?.goals?.Lifesteal)>0?n(p.goals.Lifesteal):LIFESTEAL_SOFT_CAP;}
 function lifestealGearValue(h,p,amount){
  const target=lifestealTarget(p),base=Math.max(0,permanentBonus(h,'Lifesteal'));

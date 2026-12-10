@@ -1,8 +1,18 @@
-# Survival model review — v5.11
+# Survival model review — v5.12
 
-**Date:** 2026-12-08
+**Date:** 2026-12-09
 
-This revision changes how the workshop compares defensive equipment. It retains the existing phase assignments, damage/survival shares, attack-speed formula and role separation. The result is a planning score, not a prediction of damage taken, healing per second or time until death.
+This revision reduces HP's default influence across **all PvE survival presets**, rather than only B30 farming. It also adds individual item application to the optimizer. Phase assignments, damage/survival shares, attack-speed formulas and role separation remain. The result is a planning score, not a prediction of damage taken, healing per second or time until death.
+
+## Sustained PvE and HP
+
+Under a simplified continuous-damage assumption, remaining HP changes at the rate `effective healing − damage taken after mitigation`. If healing is consistently lower, a larger health pool extends the time until recovery or death but does not fix that deficit. DEF and other mitigation can reduce the damage healing must replace. More eligible outgoing damage can also increase damage-based lifesteal; the percentage alone does not establish a healing rate.
+
+v5.11's HP factor did not distinguish these effects. v5.12 reduces the default PvE HP weight from **1.00 to 0.25**, retaining DEF at **1.50**. HP remains positively valued, but has one-quarter of its former logarithmic influence in the survival component at the standard global stat weights. For example, a 20% rise in the modeled HP factor now increases that component by about 4.7%, instead of 20%. This does not mean an item granting +20% HP always produces those changes; bonuses are additive within their pool.
+
+This applies to B30 farmers, Chaos field tanks, dungeon and PvE support/frontline presets. PvP HP remains 1.50 and DEF 0.75. Pure damage builds continue to ignore optional defensive gains. Custom weights remain authoritative. HP-based skills are not inferred automatically from a class name.
+
+This is a practical scoring adjustment, not a measured sustain solution. The app lacks enemy damage and verified effective healing, so it cannot calculate an exact DEF threshold or certify that a setup sustains indefinitely. It also does not introduce a hard DEF-first rule: a tiny DEF improvement cannot automatically outrank every larger alternative gain. The existing required attack-speed and weapon-effect priorities remain.
 
 ## What needed correction
 
@@ -61,7 +71,7 @@ DEF remains a proxy. The official Hunter guide states that higher DEF reduces da
 
 | Stock defense style | HP weight | DEF weight |
 | --- | ---: | ---: |
-| PvE | 1.00 | 1.50 |
+| PvE survival presets | 0.25 | 1.50 |
 | PvP | 1.50 | 0.75 |
 
 These are editable preferences, with weights interpreted relative to each stat's global base weight. The defaults above assume unchanged base weights. PvP retains positive DEF value. Arena profiles select PvP automatically; a Primate enemy alone does not imply PvP. **Defense style** is available inside **Priorities & weights**.
@@ -85,13 +95,19 @@ Additional scored lifesteal = min(T, B + G) − min(T, B)
 Sustain factor = [1 + 0.05 × min(1, total lifesteal / T)]^wLifesteal
 ```
 
-With a 10% pet bonus and target 10, another lifesteal line earns no further sustain or supporting-stat credit. With a custom target 20, a further 10% can fill the shortfall. Lifesteal has a small role-specific preference; it cannot compensate for a lethal hit. The workshop does not multiply its relative damage index by 10% and present that as healing per second. Damage eligibility, overhealing, recovery suppression and skill interactions are not simulated.
+With a 10% pet bonus and target 10, another lifesteal line earns no further sustain or supporting-stat credit. With a custom target 20, a further 10% can fill the shortfall. This target remains a planning preference; it is not proof that 10% is sufficient for every encounter. Lifesteal has a small role-specific preference; it cannot compensate for a lethal hit. The workshop does not multiply its relative damage index by 10% and present that as healing per second. Damage eligibility, overhealing, recovery suppression and skill interactions are not simulated.
 
 ## Consistency and saved data
 
 Craft and Optimize use the same updated comparison model. Craft still checks every compatible hunter in the **selected phase**, including lower-priority and planned hunters; it does not run a deep optimizer across all six phases for each item. All 22 hunters retain their phase mappings. P1 remains higher priority, and Save/Discard remain independent of a recommendation.
 
-Migration updates shared preset fields only when they still match their previous stock defaults. Edited values, personal overrides and explicit Strict policies are preserved, including inactive phase builds. The shared pet bonus is initialized only when absent, so reopening a backup does not add it repeatedly. Equipment ownership is unchanged until a recommended set is equipped.
+Migration updates shared preset fields only when they still match their previous stock defaults. Edited values, personal overrides and explicit Strict policies are preserved, including inactive phase builds. A personal PvP context that previously inherited its HP weight keeps that inherited value. The shared pet bonus is initialized only when absent, so reopening a backup does not add it repeatedly. Equipment ownership changes only when the user equips a recommendation.
+
+## Individual optimizer equipment
+
+Each changed recommended item has its own **Equip** button. It equips that item and returns the replaced item in the same slot to Storage. Other slots remain as they were. If the item belongs to another hunter, the app shows the transfer before applying it and updates the donor's location/empty-slot record.
+
+Remaining recommendations retain their original final target and are recalculated against current ownership. This permits multi-hunter exchanges to be applied a piece at a time. **Equip set** still applies one hunter's full proposal. **Undo** restores the previous owners, empty slots and pending proposal. A concrete loss of an achieved attack-speed target or required effect is shown before a partial swap; an ordinary storage-to-slot equip requires no extra confirmation.
 
 ## Official sources and limits
 
@@ -106,17 +122,30 @@ These sources support the distinctions above. They do not establish the chosen 0
 
 ## Verification on the supplied inventory
 
-The revision passed **119 functional checks**, covering migration, all 132 phase mappings, shared and personal edits, calculation edge cases, Craft, worker allocation, UI events and the existing speed examples. Both versions were also run at the default **depth 10**, from the same supplied 22-hunter, 164-item snapshot in B30 mode.
+The update passed 30 targeted functional checks: 17 for PvE defaults/migration and 13 for individual optimizer equipment. They cover both backup migration routes, all 132 phase mappings, custom weights and requirements, unchanged PvP and pure-damage outputs, the attack-speed examples, shared Craft/worker preferences, partial transfers, cancellation, undo and remaining-plan validity.
 
-The resulting proposed Inquisitor sets were:
+A sensitivity study used the actual optimizer on the supplied 22-hunter, 164-item snapshot with all nine survival-enabled PvE shared profiles set to HP weights 1.00, 0.50, 0.25 and 0.10. All four depth-2 proposals passed ownership validation and retained both Inquisitors' 0.25-second intervals. PvP and pure-damage settings were not changed.
 
-| Hunter / version | Interval | Gear CRIT | Gear EVA | Gear DEF | Gear HP | Normal-attack index |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Soriks · 5.10 | 0.25 s | 19% | 40% | 22% | 0% | 4.131 |
-| Soriks · 5.11 | 0.25 s | 23% | 0% | 45% | 51% | 4.357 |
-| Morris · 5.10 | 0.25 s | 0% | 40% | 60% | 42% | 2.853 |
-| Morris · 5.11 | 0.25 s | 11% | 0% | 62% | 34% | 4.052 |
+| HP weight | Soriks gear HP / DEF | Morris gear HP / DEF | Holmes gear HP / DEF |
+| --- | ---: | ---: | ---: |
+| 1.00 | 41 / 23 | 34 / 45 | 20 / 15 |
+| 0.50 | 0 / 39 | 37 / 46 | 0 / 36 |
+| 0.25 | 19 / 36 | 0 / 39 | 0 / 36 |
+| 0.10 | 19 / 36 | 0 / 39 | 0 / 36 |
 
-These are equipment/rune percentages; the hunters retain their permanent EVA, CRIT and other bonuses. Zero equipment EVA is allowed: there is no minimum EVA requirement in the stock B30 profile. The search spends those available stat lines on other benefits. It can still select EVA when the complete item combination scores better.
+These are gear/rune bonuses, not final stats. At 0.25 and 0.10, the three inspected hunters received exactly the same items. The selected 0.25 default retains positive HP value; it was not fitted to eliminate HP. Lower HP weighting can favor damage as well as mitigation, so DEF does not necessarily rise for every hunter.
 
-The output index is an estimate for normal attacks, not measured in-game DPS. These proposals demonstrate the policy change; they do not prove that the new sets survive a particular encounter better. Both plans passed ownership validation and left saved equipment unchanged. Testing used the supplied snapshot, not live browser data, and did not include a physical iPhone layout test.
+Holmes has no recorded Sorcerer weapon in this snapshot. His proposed equipment is incomplete, with required speed/effect targets unmet; it is not evidence of Chaos readiness. The experiments use saved inventory rather than live game measurements and do not establish an optimal sustain weight. Physical iPhone layout was not tested.
+
+### Default-depth result
+
+A separate v5.12 depth-10 run on the same complete roster produced a valid plan, with both Inquisitors at 0.25 seconds. Their gear/rune bonuses were:
+
+| Hunter | CRIT | EVA | DEF | HP | Normal-attack index |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Soriks | 23% | 0% | 52% | 0% | 4.403 |
+| Morris | 23% | 0% | 45% | 19% | 5.104 |
+
+These remain proposals from the supplied snapshot. The index is not measured DPS or proof of sustainable farming. A piece can still contain an unvalued line such as surplus lifesteal when its other properties make the complete set preferable. The optimizer evaluates the set; it does not reject every item containing a low-value line.
+
+The complete depth-10 proposal was also applied one item at a time in the test harness: all 112 recommended item assignments reached the intended final owners, each remaining proposal stayed valid, and Undo restored the last pending assignment. This was an isolated validation run; the supplied backup retains its original equipment ownership.

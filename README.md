@@ -1,21 +1,19 @@
-# EHT Workshop 5.11 — survival balance
+# EHT Workshop 5.12 — PvE priorities and individual equip
 
 ## What changed
 
-- **PvE:** reliable DEF and HP carry more of the survival score. Evasion remains useful with reduced influence.
-- **PvP:** arena presets favor HP over DEF. No fixed armor-bypass percentage is assumed.
-- **DD:** smoothly approaches its full 25% damage-reduction benefit at 100% proc chance.
-- **Chaos tank:** EVA40 and DD100 are soft goals; required Dodge and attack-speed priorities remain. Explicit custom and Strict requirements are preserved.
-- **Vampire Bat:** your reported 10% shared lifesteal is included once. Change it in Settings → Shared bonuses. Lifesteal targets now mean the total from pet, runes and gear; 10% is a scoring target, not a game cap.
-- **Craft:** surplus lifesteal cannot create a false upgrade or spare recommendation. All compatible hunters still participate, with P1 taking priority.
+- **PvE HP:** the default weight falls from 1.0 to **0.25** across PvE survival builds, including B30, Chaos tanks, dungeon and support profiles. DEF stays at **1.5**. HP remains useful, with less influence than before.
+- **PvP:** HP stays at **1.5**, DEF at **0.75**. Protected damage profiles continue to ignore optional defensive gains.
+- **Individual equip:** each recommended item in an optimizer hunter result has its own **Equip** button. Remaining recommendations stay available after a partial equip. **Equip set** still applies one hunter's complete recommendation.
+- **Saved settings:** shared custom weights and individual overrides are preserved, including Strict targets and inactive phase settings.
 
-Existing damage/survival shares and the attack-speed formula are retained. The full mathematical review, rationale and official sources are in **MODEL_NOTES.md**.
+Damage/survival shares, attack-speed calculations, chance-mitigation treatment and your shared 10% Vampire Bat bonus are retained. The lower HP weight is a practical PvE preference; the app cannot infer actual healing balance or the DEF needed to sustain an encounter. The full mathematical review and limitations are in **MODEL_NOTES.md**.
 
 ## Update
 
 1. Export a backup from Settings before updating.
 2. Unzip and replace **all app files** in the same GitHub Pages folder. Keep the same website address so Safari can find its existing data.
-3. Open the website online once, then reopen the Home Screen app. The header should show **5.11**. Replace the complete app, including `phases.js`, `requirements.js`, `engine.js`, `workflows.js`, `app.js`, `worker.js` and `sw.js`.
+3. Open the website online once, then reopen the Home Screen app. The header should show **5.12**. Replace the complete app, including `phases.js`, `requirements.js`, `engine.js`, `workflows.js`, `app.js`, `worker.js` and `sw.js`.
 
 Existing data migrates on load. Your current hunters, gear, equipped locations, calibration and edited builds are retained. No recalibration is needed for this update. A fresh installation starts empty; import a workshop backup through Settings → Backup & restore. The optional personalized backup is supplied separately and is not a website file. It is a migrated copy of the last supplied snapshot, not a capture of your current browser data. Import replaces local data; keep your newer records if they have changed.
 
@@ -27,7 +25,7 @@ Every recognized hunter gets a default build per phase. Individual edits are rem
 
 **Farm enemy** changes automatic Conjuror presets. A manually selected preset stays separate. Open a hunter → Build & targets → Phase builds to choose another preset for any phase. The Enemy field customizes the current build; Neutral gives no racial damage credit.
 
-Phase selection updates recommendations. Apply equipment through **Equip set** on each hunter’s optimizer result. There is no global equip-all action.
+Phase selection updates recommendations. Open a hunter's optimizer result and use **Equip** for one item or **Equip set** for that hunter. An item replaces only the current item in its slot; displaced gear returns to Storage. Moving gear from another hunter updates both locations. Remaining recommendations are kept, and the last equip can be undone.
 
 ## Scoring
 
@@ -39,16 +37,18 @@ The review screen's **Survival score** uses the same risk-aware defense utility 
 
 Arena presets select their defense style automatically. **Build & targets → Priorities & weights → Defense style** can change it; edited stat weights remain yours. Unique/Paragon effects, enemy attacks, main-stat quality and full skill rotations are not simulated. Abyss profiles are editable role presets, not a guaranteed readiness test. See BUILD_GUIDE.md for phase policies and MODEL_NOTES.md for the scoring review.
 
+To tune HP manually, open a hunter → **Build & targets → Priorities & weights → HP → Weight**. The new PvE preset value is **0.25**; a hunter's custom value takes precedence. No additional calibration or measurement screen is required.
+
 ## Preserved workflows
 
 - Short color-coded Craft recommendations, with independent Save and Discard.
 - Spare-gear screening across all configured hunters, including lower priorities.
-- Per-hunter set application and per-slot unequip.
+- Individual optimizer equip, per-hunter set application and per-slot unequip.
 - Manual roster order, unrestricted add/delete and shared calibration grades.
 - Existing data key/backup schema and scope-specific offline cache.
 
 ## Verification
 
-Validated against the supplied 22-hunter, 164-item backup: phase/override round trips, role scoring, actual optimizer workers, ownership preservation and UI event/markup checks. Additional checks cover smooth DD benefits, reduced EVA influence, total lifesteal, surplus handling and preservation of explicit custom constraints. This release was not tested on a physical iPhone. Package integrity and delivery are checked separately.
+Validated against the supplied 22-hunter, 164-item backup. Targeted checks cover both migration routes, all PvE defaults, unchanged PvP and pure-damage outputs, custom constraints, phase round trips, shared Craft/worker scoring and individual optimizer equipment actions. A full roster run at the default search depth is checked separately. This release was not tested on a physical iPhone. Package integrity and delivery are also verified.
 
 Serve over HTTPS for offline installation. Opening index.html directly as a local file does not provide the same storage, worker or service-worker behavior.

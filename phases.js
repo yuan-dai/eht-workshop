@@ -20,9 +20,9 @@ function phaseEnemy(d=data,phase=buildPhase(d)){
 }
 function phaseProfileLabel(pOrId,d=data){const p=typeof pOrId==='string'?d.profiles.find(x=>x.id===pOrId):pOrId;return p?.phasePreset&&p.buildJob==='field-damage'?(RACES.includes(p.race)?p.race+' field damage':'Field damage'):p?.label||p?.id||'Choose build';}
 
-// Version 1 remains the migration baseline, so edited shared fields can be
-// distinguished from untouched defaults without replacing a user's profile.
-function phaseProfileDefaults(d,version=2){
+// Earlier factories remain migration baselines, so edited shared fields can
+// be distinguished from stock defaults without replacing a user's profile.
+function phaseProfileDefaults(d,version=3){
  const keys=d.options.filter(o=>o.type==='Stat').map(o=>o.name),profiles=[];
  const add=(key,label,cls,job,focus,changes={})=>{
   const share=focus==='damage'?1:focus==='tank'?0:.5;
@@ -39,7 +39,7 @@ function phaseProfileDefaults(d,version=2){
   if(p.damageShare>0){enable('ATK');enable('CRIT','Required 2',50);enable('CD');if(RACES.includes(p.race))enable(p.race);}
   if(p.damageShare<1){
    const arena=version>=2&&job==='arena';
-   enable('DEF','Maximize',0,arena?.75:1.5);enable('HP','Maximize',0,arena?1.5:null);
+   enable('DEF','Maximize',0,arena?.75:1.5);enable('HP','Maximize',0,arena?1.5:version>=3?.25:null);
    enable('EVA',version>=2?'Maximize':'Required 2',40);enable('DD');enable('Lifesteal','Maximize',10,.25);
   }
   // The mandatory Chaos weapon effect must win before an otherwise faster
@@ -56,7 +56,7 @@ function phaseProfileDefaults(d,version=2){
  };
  add('inquisitor-farm','B30 farmer','Paladin','farm','hybrid',{
   preferred:'Dodge',priority:'Preferred',effectSlot:'Weapon',
-  notes:'Neutral farming. Attack speed, damage and defense; racial damage is unused. Keep this farm setup when preparing the Chaos team.'});
+  notes:version<3?'Neutral farming. Attack speed, damage and defense; racial damage is unused. Keep this farm setup when preparing the Chaos team.':'Continuous B30 farming. Attack speed, damage and DEF lead; HP has a small supporting weight. Racial damage is unused. Retain this build for B30 farming in later phases.'});
  add('darklord-field','Chaos tank','Sorcerer','field-tank','tank',{
   preferred:'Dodge',priority:'Required',effectSlot:'Weapon',minProc:1,avoid:true,
   notes:version<2?'Cast Evasion weapon; 40% gear EVA and 100% DD chance. Maximize DEF and HP. No damage reward. DD100 means a 25% reduction proc on every eligible hit.':'Cast Evasion weapon. EVA40 and DD100 are soft goals; DEF and HP compete with them. No damage reward. DD100 means a guaranteed 25% reduction on eligible hits.'});
@@ -108,7 +108,7 @@ function phaseProfileDefaults(d,version=2){
 }
 
 function installPhaseProfiles(d){
- const profiles=phaseProfileDefaults(d),previous=new Map(phaseProfileDefaults(d,1).map(p=>[p.id,p]));
+ const profiles=phaseProfileDefaults(d,2),previous=new Map(phaseProfileDefaults(d,1).map(p=>[p.id,p]));
  for(const next of profiles){
   const saved=d.profiles.find(p=>p.id===next.id);
   if(!saved){d.profiles.push(next);continue;}
@@ -164,6 +164,30 @@ function installPhaseProfiles(d){
    for(const entry of Object.values(hunter.phaseBuilds||{}))preservePersonal(entry);
   }
   Object.assign(saved,revised,{presetVersion:2});
+ }
+ // v5.12 lowers HP's stock PvE preference. Custom weights (including personal
+ // null/zero overrides) and PvP builds keep their previous values. This is an
+ // editable policy, not evidence that a hunter has reached sustainable DEF.
+ const previousV2=new Map(phaseProfileDefaults(d,2).map(p=>[p.id,p]));
+ for(const next of phaseProfileDefaults(d,3)){
+  const saved=d.profiles.find(p=>p.id===next.id);
+  if(!saved){d.profiles.push(next);continue;}
+  if(!saved.phasePreset||n(saved.presetVersion)>=3)continue;
+  const old=previousV2.get(saved.id);
+  if(combatContext(saved)==='pve'&&next.rules.HP.mode!=='Ignore'){
+   if(saved.rules?.HP?.weight===old.rules.HP.weight){
+    // A context-only personal PvP edit previously inherited the shared HP
+    // weight. Pin that old value before changing the PvE shared default.
+    const preservePvp=entry=>{
+     if(entry?.profile!==saved.id||entry.overrides?.combatContext!=='pvp'||entry.overrides.rules?.HP?.weight!==undefined)return;
+     entry.overrides.rules??={};entry.overrides.rules.HP={...entry.overrides.rules.HP,weight:saved.rules.HP.weight};
+    };
+    for(const h of d.hunters||[]){preservePvp(h);for(const entry of Object.values(h.phaseBuilds||{}))preservePvp(entry);}
+    saved.rules.HP.weight=next.rules.HP.weight;
+   }
+   if(saved.notes===old.notes)saved.notes=next.notes;
+  }
+  saved.presetVersion=3;
  }
 }
 

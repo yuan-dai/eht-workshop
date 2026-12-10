@@ -208,7 +208,7 @@ function optimizeView(){
   const cs=contexts(),items=validItems(),disabled=worker?'disabled':'';
   return heading('Optimize',`${cs.length} hunters · ${items.length} items`)+
     card(`${phaseControls(disabled)}<label class="field"><span>Mode</span>${choices(OPT_MODES,runMode,'Assignment mode',`data-key="mode" ${disabled}`)}</label><small id="modeHint">${e(OPT_HINTS[runMode])}</small><details><summary id="depthSummary">Search · ${e(depthLabel(runDepth))}</summary><label class="field"><span>Depth</span>${choices([{value:2,label:'Quick · 2'},{value:5,label:'Thorough · 5'},{value:10,label:'Maximum · 10'}],runDepth,'Search depth',`data-key="depth" ${disabled}`)}</label></details><div id="runStatus">${runText?`<small>${e(runText)}</small>`:''}</div>${worker?`<progress id="progress" max="1" value="${runFraction}"></progress>${button('Stop & review','stop','full')}`:button('Find best setup','run','primary full')}`)+
-    (plan?planSummary():'')+(undo?button('Undo last set','undo','plain full'):'')+
+    (plan?planSummary():'')+(undo?button('Undo last equip','undo','plain full'):'')+
     card(link('Hunter priorities','1 = highest','priorities'),'tight');
 }
 
@@ -223,7 +223,7 @@ function reviewView(){return heading('Recommended sets')+planSummary();}
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index, guild & pet','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.11</small>';
+    '<small>EHT Workshop 5.12</small>';
 }
 
 function buffsView(){
