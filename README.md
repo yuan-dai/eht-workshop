@@ -1,6 +1,10 @@
-# EHT Workshop 5.12 — PvE priorities and individual equip
+# EHT Workshop 5.13 — Full equipment comparison
 
 ## What changed
+
+- **Optimizer comparison:** every equipment stat is displayed in Before → After, even if unchanged or zero. The table sums recorded gear stat lines only, before caps; runes, permanent bonuses and effects are excluded. Calculated combat summary, per-item Equip and Equip set are unchanged. No changes to the scoring engine or saved data schema.
+
+### Retained from v5.12
 
 - **PvE HP:** the default weight falls from 1.0 to **0.25** across PvE survival builds, including B30, Chaos tanks, dungeon and support profiles. DEF stays at **1.5**. HP remains useful, with less influence than before.
 - **PvP:** HP stays at **1.5**, DEF at **0.75**. Protected damage profiles continue to ignore optional defensive gains.
@@ -13,7 +17,7 @@ Damage/survival shares, attack-speed calculations, chance-mitigation treatment a
 
 1. Export a backup from Settings before updating.
 2. Unzip and replace **all app files** in the same GitHub Pages folder. Keep the same website address so Safari can find its existing data.
-3. Open the website online once, then reopen the Home Screen app. The header should show **5.12**. Replace the complete app, including `phases.js`, `requirements.js`, `engine.js`, `workflows.js`, `app.js`, `worker.js` and `sw.js`.
+3. Open the website online once, then reopen the Home Screen app. The header should show **5.13**. Replace the complete app, including `phases.js`, `requirements.js`, `engine.js`, `workflows.js`, `app.js`, `worker.js` and `sw.js`.
 
 Existing data migrates on load. Your current hunters, gear, equipped locations, calibration and edited builds are retained. No recalibration is needed for this update. A fresh installation starts empty; import a workshop backup through Settings → Backup & restore. The optional personalized backup is supplied separately and is not a website file. It is a migrated copy of the last supplied snapshot, not a capture of your current browser data. Import replaces local data; keep your newer records if they have changed.
 
@@ -49,6 +53,6 @@ To tune HP manually, open a hunter → **Build & targets → Priorities & weight
 
 ## Verification
 
-Validated against the supplied 22-hunter, 164-item backup. Targeted checks cover both migration routes, all PvE defaults, unchanged PvP and pure-damage outputs, custom constraints, phase round trips, shared Craft/worker scoring and individual optimizer equipment actions. A full roster run at the default search depth is checked separately. This release was not tested on a physical iPhone. Package integrity and delivery are also verified.
+For 5.13, all JavaScript files passed syntax checks. Comparison tests verify all known stat rows, uncapped gear totals, unchanged and zero values, empty sets, exclusion of effects and non-equipment bonuses, and presence of the individual and set equip controls. The 5.12 scoring and migration logic is unchanged. This release was not tested on a physical iPhone.
 
 Serve over HTTPS for offline installation. Opening index.html directly as a local file does not provide the same storage, worker or service-worker behavior.

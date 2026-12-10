@@ -1,4 +1,4 @@
-/* EHT Workshop 5.12 — one control system, with compact task-focused screens. */
+/* EHT Workshop 5.13 — one control system, with compact task-focused screens. */
 :root {
   color-scheme: light;
   --bg: #f2f2f7;
@@ -456,3 +456,18 @@ progress { width: 100%; accent-color: var(--accent); }
 .hunter-build-summary .priority-badge{font-size:11px}
 
 .hunter-list-row .hunter-class-line,.roster-reorder-row .hunter-class-line{font-size:11px;opacity:.85}
+
+/* Optimizer: complete equipment-only comparison, visible even at zero. */
+.comparison-summary .statrow { padding: 6px 0; }
+.comparison-summary .comparison-head { padding-top: 0; font-size: 12px; }
+.equipment-comparison { border-top: 1px solid var(--soft-line); padding-top: 12px; min-width: 0; }
+.equipment-comparison > small { display: block; margin: 3px 0 6px; font-size: 12px; }
+.comparison-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+.comparison-table th, .comparison-table td { padding: 5px 0; border-bottom: 1px solid var(--soft-line); text-align: right; overflow-wrap: anywhere; }
+.comparison-table th:first-child { width: auto; text-align: left; padding-right: 8px; }
+.comparison-table th:not(:first-child) { width: 72px; }
+.comparison-table thead th { color: var(--muted); font-weight: 500; font-size: 12px; }
+.comparison-table tbody th { font-weight: 500; }
+.comparison-table tbody td:last-child { font-weight: 650; }
+.comparison-table tbody tr.unchanged td { color: var(--muted); font-weight: 400; }
+.comparison-table tbody tr:last-child > * { border-bottom: 0; }

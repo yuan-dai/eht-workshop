@@ -223,7 +223,7 @@ function reviewView(){return heading('Recommended sets')+planSummary();}
 
 function settingsView(){
   return heading('Settings')+card(link('Shared bonuses','Index, guild & pet','buffs')+link('Build templates','','templates')+link('Calculations','','advanced')+link('Backup & restore',saveState,'backup'),'tight')+
-    '<small>EHT Workshop 5.12</small>';
+    '<small>EHT Workshop 5.13</small>';
 }
 
 function buffsView(){
